@@ -2,8 +2,7 @@
 
 - Date: 2026-11-30
 - Mission: KARUSU-007A
-- Status: **Accepted for implementation** under the mission brief; **visual acceptance is
-  pending**
+- Status: **Accepted**; the owner approved the visual result in the KARUSU-008 brief
 - Amends: [ADR-005](ADR-005-VISUAL-IDENTITY.md)
 
 ## Context

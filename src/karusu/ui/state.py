@@ -8,7 +8,14 @@ from dataclasses import dataclass
 
 from karusu.design import MascotState
 from karusu.dispatch import StreamEventKind
-from karusu.domain import Mission, MissionStatus, ProviderRun, RunStatus, ValidationError
+from karusu.domain import (
+    Mission,
+    MissionStatus,
+    Outcome,
+    ProviderRun,
+    RunStatus,
+    ValidationError,
+)
 
 
 @dataclass(frozen=True)
@@ -62,6 +69,8 @@ def observe(
         known = _LIVE_RUN.get(last_event, (MascotState.THINKING, "Run in progress"))
         return MascotPresence(*known)
     if mission is not None:
+        if mission.status is MissionStatus.REPORTED and mission.report.outcome is Outcome.BLOCKED:
+            return MascotPresence(MascotState.WAITING, "Blocked: your decision needed")
         if mission.status is not MissionStatus.RUNNING:
             return MascotPresence(*_MISSION[mission.status])
         if run is not None and run.scope_revision != mission.scope.revision:

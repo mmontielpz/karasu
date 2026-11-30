@@ -33,8 +33,31 @@ def is_within(module: str, package: str) -> bool:
         ("storage", ("karusu.domain", "karusu.storage")),
         ("providers", ("karusu.domain", "karusu.providers")),
         ("design", ("karusu.design",)),
-        # The UI reaches providers and storage only through dispatch.
-        ("ui", ("textual", "karusu.design", "karusu.dispatch", "karusu.domain", "karusu.ui")),
+        (
+            "app",
+            (
+                "karusu.app",
+                "karusu.dispatch",
+                "karusu.domain",
+                "karusu.environment",
+                "karusu.providers",
+                "karusu.repository",
+                "karusu.storage",
+            ),
+        ),
+        # The UI never reaches storage or providers: only the application layer and the
+        # event and domain types it passes through.
+        (
+            "ui",
+            (
+                "textual",
+                "karusu.app",
+                "karusu.design",
+                "karusu.dispatch",
+                "karusu.domain",
+                "karusu.ui",
+            ),
+        ),
     ],
 )
 def test_layers_import_only_the_standard_library_and_allowed_packages(
@@ -82,8 +105,41 @@ def test_only_the_ui_imports_the_ui_toolkit() -> None:
 def test_domain_and_dispatch_name_no_vendor() -> None:
     vendors = ("claude", "anthropic", "codex", "openai", "gemini", "kern")
     layers = ("domain", "providers", "design", "ui")
-    paths = [path for layer in layers for path in (SOURCE / layer).glob("*.py")]
-    assert (SOURCE / "providers" / "claude_code").is_dir()  # Vendor knowledge lives only here.
-    for path in [*paths, SOURCE / "dispatch.py"]:
+    vendor_code = SOURCE / "providers" / "claude_code"  # Vendor knowledge lives only here,
+    assert vendor_code.is_dir()  # and in the composition point, `app/providers.py`.
+    paths = [
+        path
+        for layer in layers
+        for path in (SOURCE / layer).rglob("*.py")
+        if vendor_code not in path.parents
+    ]
+    singles = ("dispatch.py", "repository.py", "environment.py")
+    for path in [*paths, *(SOURCE / name for name in singles)]:
         words = set(re.findall(r"[a-z]+", path.read_text(encoding="utf-8").lower()))
         assert not words & set(vendors), path.name
+
+
+@pytest.mark.parametrize(
+    ("module", "internal"),
+    [("repository.py", ()), ("environment.py", ("karusu.repository",))],
+)
+def test_inspection_depends_only_on_the_standard_library(
+    module: str, internal: tuple[str, ...]
+) -> None:
+    for name in imported_modules(SOURCE / module):
+        assert name.split(".")[0] in sys.stdlib_module_names or name in internal, name
+
+
+def test_processes_start_only_in_two_places_and_never_through_a_shell() -> None:
+    starts = re.compile(r"create_subprocess|subprocess\.(run|Popen|call|check_)|os\.(exec|spawn)")
+    shell = re.compile(r"create_subprocess_shell|shell\s*=\s*True|os\.(system|popen)\(")
+    starters, shells = set(), []
+    for path in SOURCE.rglob("*.py"):
+        text = path.read_text(encoding="utf-8")
+        name = path.relative_to(SOURCE).as_posix()
+        if starts.search(text):
+            starters.add(name)
+        if shell.search(text):
+            shells.append(name)
+    assert shells == []
+    assert starters == {"repository.py", "providers/process.py"}

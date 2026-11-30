@@ -7,9 +7,9 @@
 An open-source, local-first, provider-agnostic Agentic Development Environment focused on
 efficient engineering workflows and minimal cognitive load.
 
-> **Status: pre-alpha.** The package, a minimal CLI, domain contracts, local persistence, a
-> provider contract, a Claude Code planning adapter and the visual identity exist. The adapter
-> is tested offline only and **live dispatch is disabled**. There is no workspace UI yet.
+> **Status: pre-alpha.** The interactive workspace runs with a **simulated provider only**:
+> no model is called, nothing is executed and your repository is only read. A Claude Code
+> planning adapter exists, tested offline, with **live dispatch disabled**.
 >
 > **License: none granted yet.** Apache-2.0 is proposed and awaits owner authorization. The
 > repository is private; "open-source" describes the intended product, not its current terms.
@@ -23,14 +23,27 @@ efficient engineering workflows and minimal cognitive load.
 
 ```sh
 uv sync
-uv run karusu --version
+uv run karusu                      # the workspace of the current Git repository
+uv run karusu --workspace DIR      # another repository
 uv run karusu --help
 ```
 
+| Keys | Do |
+| --- | --- |
+| `F2` `F3` `F4` | Dual, Quad, Focus |
+| `F5` `F6` `F7` `F8` | Execution, Planning, Workspace, Environment |
+| `Ctrl+S`, `Ctrl+N` | In Planning: send, propose a mission |
+| `a`, `r`, `x`, `y`, `n` | In Execution: authorize, run, stop, accept, reject |
+| `F1`, `Ctrl+Q` | All keys, quit |
+
+State is kept outside the repository, under `$XDG_STATE_HOME/karusu` or
+`~/.local/state/karusu` (`--state-dir` changes it). The planning conversation is saved there.
+Linux is the only tested platform.
+
 ## Visual identity
 
-The owner's branding reference is the visual authority. The terminal raven adapted from it
-awaits visual acceptance: see the [asset gallery](assets/README.md), or run:
+The owner's branding reference is the visual authority: see the
+[asset gallery](assets/README.md), or run:
 
 ```sh
 uv run python -m karusu.design show
@@ -51,6 +64,7 @@ uv run ruff format --check .
 | --- | --- |
 | [Product vision](docs/product/PRODUCT_VISION.md) | What KARUSU is and why |
 | [Design system](docs/product/DESIGN_SYSTEM.md) | How it looks and behaves |
+| [Workspace screenshots](docs/product/reviews/karusu-008/README.md) | What the workspace looks like |
 | [Asset provenance](docs/product/ASSET_PROVENANCE.md) | Where artwork comes from |
 | [Workspace requirements](docs/product/WORKSPACE_REQUIREMENTS.md) | Dual, Quad and Focus layouts to come |
 | [Architecture](docs/architecture/ARCHITECTURE.md) | How it is structured |
@@ -60,6 +74,7 @@ uv run ruff format --check .
 | [ADR-004](docs/architecture/ADR-004-CLAUDE-CODE-PLANNING.md) | Claude Code adapter, safety and live readiness |
 | [ADR-005](docs/architecture/ADR-005-VISUAL-IDENTITY.md) | Visual identity and presentation layers |
 | [ADR-006](docs/architecture/ADR-006-CANONICAL-BRANDING.md) | Canonical artwork and state mapping |
+| [ADR-007](docs/architecture/ADR-007-WORKSPACE.md) | The interactive workspace |
 | [Reuse assessment](docs/architecture/REUSE_ASSESSMENT.md) | What earlier implementations offer |
 | [Reuse manifest](docs/architecture/REUSE_MANIFEST.md) | Where external code may come from |
 | [Roadmap](docs/ROADMAP.md) | What happens next |

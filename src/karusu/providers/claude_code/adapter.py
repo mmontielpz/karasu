@@ -113,6 +113,11 @@ MAX_PROBE_BYTES = 256 * 1024
 _DEADLINE_SLACK = 5.0  # The dispatcher enforces the real timeout; this is a backstop.
 
 
+def find_installation(search_path: str | None = None) -> str | None:
+    """Where the vendor CLI is on PATH. Nothing is executed and no readiness is implied."""
+    return shutil.which("claude", path=search_path)
+
+
 def child_environment(source: Mapping[str, str]) -> dict[str, str]:
     inherited = {name: source[name] for name in ENVIRONMENT_ALLOWLIST if name in source}
     return inherited | FORCED_ENVIRONMENT

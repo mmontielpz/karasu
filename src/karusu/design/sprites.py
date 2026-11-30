@@ -1,8 +1,9 @@
 """Pixel grids of the KARUSU raven, from which every generated mascot asset is built.
 
 The visual authority is the owner's branding reference, `assets/canonical/reference/`. These
-grids are an adaptation of its idle raven (see docs/product/ASSET_PROVENANCE.md) and await
-owner visual acceptance. One character is one pixel; `LEGEND` maps it to a color token.
+grids are an adaptation of its idle raven (see docs/product/ASSET_PROVENANCE.md), approved by
+the owner: change them only with new approval. One character is one pixel; `LEGEND` maps it to
+a color token.
 """
 
 from enum import StrEnum

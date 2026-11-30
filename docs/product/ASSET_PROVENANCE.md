@@ -12,7 +12,23 @@ who created the content.
 
 The package describes its two reference images as "user-supplied approved KARUSU concept
 images" with original bytes retained, and states: "No license granted or publication clearance
-inferred." It names no creator, tool, copyright holder or license. These are **unknown**.
+inferred." It names no creator, tool, copyright holder or license.
+
+### Origin of the visual references
+
+Stated by the owner in the KARUSU-008 brief (2026-11-30): **the original visual references were
+generated using ChatGPT ImageGen during owner-directed design sessions.** This covers
+`reference/branding-board.png` and the dual-mode concept, and so the crops made from the board.
+The package says its quad and focus wireframes were newly authored; it does not say by what.
+
+This **establishes provenance. It is not a legal determination** of copyright, ownership,
+license or distribution rights, all of which remain undetermined. Session dates, prompts and
+the model version were not supplied.
+
+### Visual acceptance
+
+The owner approved the integrated artwork, including the adapted raven, in the KARUSU-008
+brief. Approval of appearance grants no license or publication clearance.
 
 ## Imported artwork
 
@@ -52,10 +68,10 @@ equals that region pixel for pixel.
 
 | ID | Asset | Source of truth | Origin | Status |
 | --- | --- | --- | --- | --- |
-| A-006 | Raven grids: large 24×22, standard 16×16, compact head 12×8 | `src/karusu/design/sprites.py` | Adapted from the board's idle raven and icon | Awaiting owner acceptance |
-| A-007 | State indicators, 9×8 | `src/karusu/design/mascot.py` | Redrawn after the board's indicators; the waiting `?` is new | Awaiting owner acceptance |
+| A-006 | Raven grids: large 24×22, standard 16×16, compact head 12×8 | `src/karusu/design/sprites.py` | Adapted from the board's idle raven and icon | Approved by the owner |
+| A-007 | State indicators, 9×8 | `src/karusu/design/mascot.py` | Redrawn after the board's indicators; the waiting `?` is new | Approved by the owner |
 | A-008 | Raven artwork colors | `src/karusu/design/tokens.py` | The package's candidate grid palette | Imported |
-| A-009 | Marks, state SVGs, previews | `assets/brand`, `mascot`, `previews` | Generated from A-006 to A-008 and the tokens | Awaiting owner acceptance |
+| A-009 | Marks, state SVGs, previews | `assets/brand`, `mascot`, `previews` | Generated from A-006 to A-008 and the tokens | Approved by the owner |
 | A-010 | Review image comparing the above | `docs/product/reviews/karusu-007a-visual-comparison.png` | One-off render in a fallback font, with a headless Textual screenshot; not rebuilt | Review artifact |
 | A-005 | Interface palette, name, tagline, typefaces | `src/karusu/design/tokens.py` | Owner briefs; matches `reference/tokens.json` | Canonical |
 
@@ -78,8 +94,8 @@ KARUSU-007, were removed. They remain only in Git history.
 
 ## Terms and review
 
-No license has been granted for the repository or its assets. **Before any publication**, record
-who created the reference images and with what tool, their copyright holder and license,
-whether lettering in them derives from a font, clearance for the name and raven, and ownership
-of the AI-assisted adaptations. The dual-mode concept also shows project and mission names as
-sample content.
+No license has been granted for the repository or its assets. **Before any publication**,
+determine the rights in the generated reference images (including the generator's terms), their
+license, whether lettering in them resembles a protected font, clearance for the name and
+raven, and ownership of the AI-assisted adaptations. The dual-mode concept also shows project
+and mission names as sample content.

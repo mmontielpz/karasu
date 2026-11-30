@@ -5,9 +5,9 @@
 **Visual authority:** the owner's
 [branding reference](../../assets/canonical/reference/branding-board.png).
 
-Status: tokens, Textual theme, mascot states and brand artwork are integrated. **The adapted
-raven awaits owner visual acceptance.** The workspace UI is not built yet; its
-[layout requirements](WORKSPACE_REQUIREMENTS.md) are recorded.
+Status: the identity is **approved by the owner** and used by the
+[interactive workspace](#workspace). Layout requirements are in
+[workspace requirements](WORKSPACE_REQUIREMENTS.md).
 
 | See it | How |
 | --- | --- |
@@ -26,8 +26,7 @@ raven awaits owner visual acceptance.** The workspace UI is not built yet; its
 - **No dashboard of cards.** Do not box every piece of information.
 - **No decorative motion.** Motion and color signal state changes only.
 - **Responsive.** Layouts shrink by dropping detail, never by clipping meaning.
-- **Workspace modes** (later). Dual by default, Quad for oversight, Focus for one capability
-  ([requirements](WORKSPACE_REQUIREMENTS.md)).
+- **Workspace modes.** Dual by default, Quad for oversight, Focus for one capability.
 
 ## Palette
 
@@ -182,9 +181,50 @@ uv run python -m karusu.design check
 
 Files in `assets/canonical` are imported artwork and are never generated.
 
-## Awaiting the owner
+## Workspace
 
-- Accept the adapted raven at each size, or mark what differs from the reference.
-- Confirm the state mapping, especially `completed` using the "Verified" check and `error`
-  using the "Blocked" triangle in red.
-- Supply vector or high-resolution brand originals, if available.
+One quiet frame per pane; the focused pane's frame and title are rose. The header holds the
+wordmark, `SIMULATED`, the layout, repository, branch and commit, in that order of importance.
+
+| Layout | Shows | Needs at least | Otherwise |
+| --- | --- | --- | --- |
+| Dual (`F2`, default) | Execution left, Planning right | 90 columns | One pane |
+| Quad (`F3`) | Execution, Planning above Workspace, Environment | 100×32 | Dual |
+| Focus (`F4`) | One pane | Any | |
+
+In Dual, `F7` or `F8` shows that pane alone and `F5` or `F6` returns.
+
+### Keys
+
+| Where | Keys |
+| --- | --- |
+| Anywhere | `F1` help, `F2`–`F4` layout, `F5`–`F8` pane, `Ctrl+P` commands, `Ctrl+Q` quit |
+| Planning | `Ctrl+S` send, `Ctrl+N` propose, `Ctrl+R` add record, `Ctrl+T` stop or abandon a reply |
+| Execution | `s` submit, `a` authorize, `r` run, `x` stop, `y` accept, `n` reject, `t` retry, `k` cancel mission, `b` abandon run, `o` simulated outcome |
+| Workspace | `Enter` preview, `m` reference a Markdown file, `u` refresh |
+| Dialogs | `Tab` moves, `Enter` presses, `Escape` cancels |
+
+Only actions possible now are offered. A gate dialog opens with **Cancel** focused and cannot
+be confirmed by a shortcut.
+
+### Mission conditions
+
+Word and symbol differ for each; color only reinforces them.
+
+| Condition | Symbol | Meaning |
+| --- | --- | --- |
+| `IDLE` `DRAFT` | `·` `○` | Nothing to decide; not yet submitted |
+| `WAITING` | `?` | Your authorization or acceptance is needed |
+| `READY` | `▷` | A run may start |
+| `RUNNING` | `…` | This window is driving a run |
+| `BLOCKED` | `■` | Cannot proceed as approved: reported blocked, or no attempts left |
+| `ERROR` | `!` | A run failed, or was left unfinished |
+| `ACCEPTED` `REJECTED` `CANCELLED` | `✓` `✗` `—` | Your decisions |
+
+The raven keeps its six approved states and has no blocked drawing: a blocked report shows the
+waiting raven captioned "Blocked: your decision needed", beside the `BLOCKED` condition.
+
+## Open design items
+
+- Vector or high-resolution brand originals.
+- Whether the raven needs its own blocked state.

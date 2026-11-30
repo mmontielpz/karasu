@@ -1,7 +1,7 @@
 # Workspace Layout Requirements
 
-Input for KARUSU-008, recorded in KARUSU-007A. **These are requirements, not implemented
-behavior and not authorization to build the workspace.**
+Recorded in KARUSU-007A as input for KARUSU-008, which implemented a first version over a
+simulated provider ([ADR-007](../architecture/ADR-007-WORKSPACE.md)). Status below.
 
 ## Modes
 
@@ -18,17 +18,17 @@ proposals.
 
 ## Requirements
 
-| ID | Requirement |
-| --- | --- |
-| W-1 | Planning and execution use **independent sessions**; neither reads the other's internal state. |
-| W-2 | Both share **persistent engineering context**, only through explicit transfers. |
-| W-3 | **AI-SDLC Lite** governance is visible and enforced: bounded scope, human approval and acceptance, verification separate from acceptance. |
-| W-4 | **Conversation first**: the exchange with the agent is the main surface. |
-| W-5 | **Minimal cognitive load**: progressive disclosure, few borders, no wall of cards. |
-| W-6 | Every action, including mode and focus changes, is keyboard reachable. |
-| W-7 | Focus is unambiguous in every mode. |
-| W-8 | Small terminals drop detail or show fewer panes; they never clip meaning. |
-| W-9 | Nothing is displayed that was not observed: no invented progress, agents, timing, usage or status. |
+| ID | Requirement | Status after KARUSU-008 |
+| --- | --- | --- |
+| W-1 | Planning and execution use **independent sessions**; neither reads the other's internal state. | Met and tested |
+| W-2 | Both share **persistent engineering context**, only through explicit transfers. | Met, planning to execution. No transfer back yet |
+| W-3 | **AI-SDLC Lite** governance is visible and enforced: bounded scope, human approval and acceptance, verification separate from acceptance. | Gates enforced by the domain. Nothing is verified: runs are simulated |
+| W-4 | **Conversation first**: the exchange with the agent is the main surface. | Met with simulated replies |
+| W-5 | **Minimal cognitive load**: progressive disclosure, few borders, no wall of cards. | Implemented; for owner judgment |
+| W-6 | Every action, including mode and focus changes, is keyboard reachable. | Met |
+| W-7 | Focus is unambiguous in every mode. | Met |
+| W-8 | Small terminals drop detail or show fewer panes; they never clip meaning. | Fewer panes below set sizes; long content scrolls, and the footer can be cut on narrow terminals |
+| W-9 | Nothing is displayed that was not observed: no invented progress, agents, timing, usage or status. | Met and tested for state selection |
 
 ## Reading the dual-mode concept
 
@@ -45,7 +45,6 @@ and **must not be built as shown** without real data behind them:
 
 ## Open questions
 
-- Which capability does each Quad pane show when the data does not exist yet?
 - What does Terminal/Environment run, and under which permissions? Running commands needs
-  separate authorization and safety design.
-- What does Workspace/Git show, and is it read-only?
+  separate authorization and safety design; today it only reports.
+- How should results flow from execution back into planning context?
