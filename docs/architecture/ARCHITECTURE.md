@@ -4,7 +4,8 @@ A **modular monolith**: one installable Python package, one local process, expli
 boundaries. Rationale is in [ADR-001](ADR-001-MVP-FOUNDATION.md),
 [ADR-002](ADR-002-DOMAIN-AND-PERSISTENCE.md), [ADR-003](ADR-003-PROVIDER-FOUNDATION.md),
 [ADR-004](ADR-004-CLAUDE-CODE-PLANNING.md), [ADR-005](ADR-005-VISUAL-IDENTITY.md),
-[ADR-006](ADR-006-CANONICAL-BRANDING.md) and [ADR-007](ADR-007-WORKSPACE.md).
+[ADR-006](ADR-006-CANONICAL-BRANDING.md),
+[ADR-007](ADR-007-WORKSPACE.md) and [ADR-008](ADR-008-GOVERNED-ATTEMPT.md).
 
 ## Implemented
 
@@ -17,14 +18,15 @@ boundaries. Rationale is in [ADR-001](ADR-001-MVP-FOUNDATION.md),
 | `src/karusu/dispatch.py` | Authorized, bounded provider calls and event streaming | Domain, storage, providers |
 | `src/karusu/repository.py` | Read-only, bounded Git inspection | Nothing |
 | `src/karusu/environment.py` | Read-only machine and project facts | Repository |
-| `src/karusu/app/` | Workspace application layer: opening, state location, use cases, mission conditions, provider reports | All of the above |
+| `src/karusu/app/` | Workspace application layer: opening, state location, use cases, mission conditions, provider reports, [verified attempts](ADR-008-GOVERNED-ATTEMPT.md) | All of the above |
 | `src/karusu/design/` | Tokens, sprites, mascot states, terminal and SVG rendering, asset build | Nothing |
 | `src/karusu/ui/` | Textual workspace, panes, dialogs, theme and mascot | Textual, app, design, dispatch and domain types |
 | `src/karusu/cli.py`, `__main__.py` | Arguments, startup errors, launching the workspace | App, UI |
 
 Import tests enforce these boundaries: only `ui` imports Textual, it never imports storage or
 providers, and only `repository.py` and `providers/process.py` start processes, never through
-a shell. Vendor names appear only in `providers/claude_code/` and the composition point
+a shell. `app/governed.py` runs the approved check and the verifier through
+`providers/process.py`. Vendor names appear only in `providers/claude_code/` and the composition point
 `app/providers.py`. The only provider the workspace can dispatch to is the simulation.
 
 ```text

@@ -308,6 +308,46 @@ async def inspect(root: Path | str) -> RepositorySnapshot:
     )
 
 
+@dataclass(frozen=True)
+class IndexState:
+    """HEAD and the index exactly, as path -> "mode object-id"."""
+
+    head: str
+    committed: Mapping[str, str]
+    staged: Mapping[str, str]
+
+
+async def index_state(root: Path | str) -> IndexState:
+    """Refuses anything that would make the index an unreliable description of the tree:
+    unmerged entries, assume-unchanged or skip-worktree flags, and cut output.
+    """
+    root = Path(root).resolve()
+    overrides = await _hardened(root)
+
+    async def query(*arguments: str) -> _Result:
+        result = await _run(root, *arguments, overrides=overrides, root=root)
+        if result.code != 0 or result.truncated:
+            raise RepositoryError(f"git {arguments[0]} failed or returned too much")
+        return result
+
+    head = _text((await query("rev-parse", "--verify", "HEAD")).output)
+    committed = {}
+    for entry in _entries(await query("ls-tree", "-r", "-z", "--full-tree", "HEAD")):
+        meta, _, path = entry.partition("\t")
+        mode, _, oid = meta.split(" ")
+        committed[path] = f"{mode} {oid}"
+    staged = {}
+    for entry in _entries(await query("ls-files", "--stage", "-z")):
+        meta, _, path = entry.partition("\t")
+        mode, oid, stage = meta.split(" ")
+        if stage != "0":
+            raise RepositoryError("the index has unmerged entries")
+        staged[path] = f"{mode} {oid}"
+    if any(not entry.startswith("H ") for entry in _entries(await query("ls-files", "-v", "-z"))):
+        raise RepositoryError("the index hides changes with per-file flags")
+    return IndexState(head=head, committed=committed, staged=staged)
+
+
 async def git_version() -> str | None:
     """The installed Git's version line, or None."""
     try:

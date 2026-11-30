@@ -36,6 +36,9 @@ uv run karusu --help
 | `a`, `r`, `x`, `y`, `n` | In Execution: authorize, run, stop, accept, reject |
 | `F1`, `Ctrl+Q` | All keys, quit |
 
+Only a passing result can be accepted. Simulated results are partial, so they can only be
+rejected or cancelled.
+
 State is kept outside the repository, under `$XDG_STATE_HOME/karusu` or
 `~/.local/state/karusu` (`--state-dir` changes it). The planning conversation is saved there.
 Linux is the only tested platform.
@@ -75,6 +78,7 @@ uv run ruff format --check .
 | [ADR-005](docs/architecture/ADR-005-VISUAL-IDENTITY.md) | Visual identity and presentation layers |
 | [ADR-006](docs/architecture/ADR-006-CANONICAL-BRANDING.md) | Canonical artwork and state mapping |
 | [ADR-007](docs/architecture/ADR-007-WORKSPACE.md) | The interactive workspace |
+| [ADR-008](docs/architecture/ADR-008-GOVERNED-ATTEMPT.md) | Attempts verified by AI-SDLC Lite |
 | [Reuse assessment](docs/architecture/REUSE_ASSESSMENT.md) | What earlier implementations offer |
 | [Reuse manifest](docs/architecture/REUSE_MANIFEST.md) | Where external code may come from |
 | [Roadmap](docs/ROADMAP.md) | What happens next |

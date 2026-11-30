@@ -17,12 +17,13 @@ authorized scope.
 | KARUSU-007A | Canonical branding integrated and workspace requirements recorded ([ADR-006](architecture/ADR-006-CANONICAL-BRANDING.md)) | Accepted; visual identity approved |
 | KARUSU-008 | Interactive workspace over local state and the simulated provider ([ADR-007](architecture/ADR-007-WORKSPACE.md)) | Pending |
 | KARUSU-008A | Independent engineering audit: continue with targeted simplification (report held outside the repository) | Accepted |
+| KARUSU-008B (local part) | Documentation alignment and use of the AI-SDLC Lite verifier (local commit `cd42033`) | Accepted |
 
 ## Current
 
 | Mission | Scope | Status |
 | --- | --- | --- |
-| KARUSU-008B (local part) | Documentation alignment and use of the AI-SDLC Lite verifier | Authorized 2026-11-30; owner acceptance pending |
+| KARUSU-010, slice 1 | Offline verified attempt ([ADR-008](architecture/ADR-008-GOVERNED-ATTEMPT.md)) | Authorized 2026-11-30; owner acceptance pending |
 
 ## Proposed sequence
 

@@ -14,7 +14,7 @@ from textual.widgets import Input, OptionList, SelectionList, TextArea, Tree
 from karusu.app import PANES, Scenario, WorkspaceController
 from karusu.app.controller import HUMAN
 from karusu.design import MascotState
-from karusu.domain import MissionStatus, RecordStatus, RunStatus, ValidationError
+from karusu.domain import ExecutionScope, MissionStatus, RecordStatus, RunStatus, ValidationError
 from karusu.ui.dialogs import GateDialog, ProposalDialog, RunDialog, TextDialog
 from karusu.ui.mascot import MascotView
 from karusu.ui.workspace_app import WorkspaceApp, effective_layout
@@ -359,22 +359,24 @@ def test_the_whole_workflow_by_keyboard_and_after_restart(studio: Studio) -> Non
         raven = session.pane("execution").query_one(MascotView).presence
         assert raven.state is MascotState.WAITING
 
-        await session.press("y", "enter")
+        assert "cannot be accepted" in session.text("#situation")
+        assert "n" in session.offered() and "y" not in session.offered()
+        await session.press("y")  # A simulated result is partial, so there is no gate.
+        assert len(session.app.screen_stack) == 1
+        await session.press("n", "enter")  # Cancel has the focus.
         assert session.mission.status is MissionStatus.REPORTED
-        await session.press("y")
+        await session.press("n")
         await session.confirm()
-        assert session.mission.status is MissionStatus.ACCEPTED
-        assert "ACCEPTED" in session.text("#situation")
-        raven = session.pane("execution").query_one(MascotView).presence
-        assert (raven.state, raven.caption) == (MascotState.COMPLETED, "Mission accepted")
-        assert not {"a", "r", "x", "y", "n", "t", "k"} & session.offered()
+        assert session.mission.status is MissionStatus.REJECTED
+        assert "REJECTED" in session.text("#situation")
+        assert not {"a", "r", "x", "y", "n"} & session.offered()
         await session.press("ctrl+q")
 
     async def restarted(session: Session) -> None:
-        assert session.mission.status is MissionStatus.ACCEPTED
+        assert session.mission.status is MissionStatus.REJECTED
         assert len(session.pane("planning").query(".message.human")) == 1
         activity = session.text("#activity")
-        assert "Mission moved from reported to accepted" in activity
+        assert "Mission moved from reported to rejected" in activity
         assert "not saved" not in activity
 
     studio.run(scenario)
@@ -783,3 +785,37 @@ def test_a_refused_message_stays_in_the_box(
         assert session.find("#message").text == "precious words"
 
     studio.run(scenario)
+
+
+def test_the_authorization_gate_shows_every_verification_field(studio: Studio) -> None:
+    def prepare(controller) -> None:
+        controller.propose_mission(
+            "Verified",
+            ExecutionScope(
+                objective="Change the app",
+                acceptance_criteria=("passes",),
+                allowed_paths=("src",),
+                protected_paths=("PROTECTED-MARK",),
+                allowed_sensitive_paths=("SENSITIVE-MARK",),
+                ignorable_paths=("IGNORABLE-MARK",),
+                check_command=("/usr/bin/CHECK-MARK", "[bold]arg", "two\nlines"),
+                check_program_sha256="a" * 64,
+            ),
+        )
+
+    async def scenario(session: Session) -> None:
+        await session.press("f5", "a")
+        assert isinstance(session.app.screen, GateDialog)
+        shown = session.app.screen.text
+        for expected in (
+            'Restriction: protected paths (any change blocks)\n  "PROTECTED-MARK"',
+            'Permission: sensitive files that MAY change\n  "SENSITIVE-MARK"',
+            'Permission: ignored files that MAY appear\n  "IGNORABLE-MARK"',
+            '"/usr/bin/CHECK-MARK"\n  "[bold]arg"\n  "two\\nlines"',
+            "a" * 64,
+        ):
+            assert expected in shown
+        await session.press("escape")
+        assert session.mission.status is MissionStatus.PROPOSED
+
+    studio.run(scenario, prepare=prepare)

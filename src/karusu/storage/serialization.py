@@ -46,12 +46,17 @@ def dump_scope(scope: ExecutionScope) -> str:
             "requirement_ids": scope.requirement_ids,
             "permissions": [permission.value for permission in scope.permissions],
             "max_attempts": scope.max_attempts,
+            "protected_paths": scope.protected_paths,
+            "allowed_sensitive_paths": scope.allowed_sensitive_paths,
+            "ignorable_paths": scope.ignorable_paths,
+            "check_command": scope.check_command,
+            "check_program_sha256": scope.check_program_sha256,
         }
     )
 
 
 def load_scope(text: str, revision: int) -> ExecutionScope:
-    # Scopes written before permissions existed load with none granted.
+    # Scopes written before permissions or verification fields existed load with none.
     data = json.loads(text)
     permissions = tuple(Permission(value) for value in data.pop("permissions", ()))
     return ExecutionScope(**data, permissions=permissions, revision=revision)

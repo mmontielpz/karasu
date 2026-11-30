@@ -92,6 +92,15 @@ class ExecutionScope:
     permissions: tuple[Permission, ...] = ()
     max_attempts: int = DEFAULT_MAX_ATTEMPTS
     revision: int = 1
+    # Verification contract, approved with the rest of the scope. Path patterns follow the
+    # external verifier. `protected_paths` restricts; the two `allowed`/`ignorable` lists permit.
+    # `check_command` is one argument vector that the host runs, never a shell, and
+    # `check_program_sha256` is the content of its program as approved.
+    protected_paths: tuple[str, ...] = ()
+    allowed_sensitive_paths: tuple[str, ...] = ()
+    ignorable_paths: tuple[str, ...] = ()
+    check_command: tuple[str, ...] = ()
+    check_program_sha256: str = ""
 
     def __post_init__(self) -> None:
         require_text(self.objective, "scope.objective", 2000)
@@ -101,12 +110,30 @@ class ExecutionScope:
             "exclusions",
             "constraints",
             "requirement_ids",
+            "protected_paths",
+            "allowed_sensitive_paths",
+            "ignorable_paths",
+            "check_command",
         ):
             object.__setattr__(self, name, text_tuple(getattr(self, name), f"scope.{name}"))
         if not self.acceptance_criteria:
             raise ValidationError("scope needs at least one acceptance criterion")
-        for path in self.allowed_paths:
-            require_relative_path(path, "scope.allowed_paths")
+        for name in (
+            "allowed_paths",
+            "protected_paths",
+            "allowed_sensitive_paths",
+            "ignorable_paths",
+        ):
+            for path in getattr(self, name):
+                require_relative_path(path, f"scope.{name}")
+        require_type(self.check_program_sha256, str, "scope.check_program_sha256")
+        digest = self.check_program_sha256
+        if bool(self.check_command) != bool(digest) or (
+            digest and (len(digest) != 64 or digest.strip("0123456789abcdef"))
+        ):
+            raise ValidationError(
+                "a check command needs the lowercase SHA-256 of its program, and only then"
+            )
         for requirement_id in self.requirement_ids:
             require_id(requirement_id, "req", "scope.requirement_ids")
         object.__setattr__(self, "permissions", tuple(self.permissions))
@@ -298,6 +325,8 @@ class Mission:
         )
         if self.report is None or self.report.result_revision != result_revision:
             raise AuthorizationError("decision does not match the reported result revision")
+        if target is MissionStatus.ACCEPTED and self.report.outcome is not Outcome.PASS:
+            raise AuthorizationError(f"a {self.report.outcome} result cannot be accepted")
         return self._to(target, at, acceptance=decision)
 
     def _require_status(self, source: MissionStatus, target: MissionStatus) -> None:

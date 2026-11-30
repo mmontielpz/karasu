@@ -336,9 +336,11 @@ def test_the_simulated_workflow_end_to_end_and_after_restart(bench: Bench) -> No
         assert check.attributes["head"] == git(bench.repo, "rev-parse", "HEAD").strip()
         with pytest.raises(AuthorizationError):
             controller.accept(mission.id, scope_revision=1, result_revision="other", reference="x")
-        decide(controller, "accept", mission.id)
-        assert condition(controller) is Condition.ACCEPTED
-        assert actions(controller) == set()
+        assert actions(controller) == {Action.REJECT, Action.CANCEL}
+        with pytest.raises(AuthorizationError, match="cannot be accepted"):
+            decide(controller, "accept", mission.id)
+        decide(controller, "reject", mission.id)
+        assert condition(controller) is Condition.REJECTED
         return mission.id
 
     mission_id = run(bench, workflow)
@@ -346,7 +348,7 @@ def test_the_simulated_workflow_end_to_end_and_after_restart(bench: Bench) -> No
     async def after(controller: WorkspaceController) -> None:
         view = controller.execution_view()
         assert view.mission.id == mission_id
-        assert view.mission.status is MissionStatus.ACCEPTED
+        assert view.mission.status is MissionStatus.REJECTED
         assert view.mission.acceptance.actor.kind is ActorKind.HUMAN
         assert view.mission.acceptance.reference == "reviewed"
         assert len(controller.messages()) == 2
@@ -419,7 +421,7 @@ def test_a_refused_permission_is_reported_blocked(bench: Bench) -> None:
         assert view.mission.report.outcome is Outcome.BLOCKED
         assert "sim.write" in view.mission.report.summary
         assert view.situation.condition is Condition.BLOCKED
-        assert actions(controller) >= {Action.ACCEPT, Action.REJECT}
+        assert actions(controller) == {Action.REJECT, Action.CANCEL}
         assert any(e.summary == "Permission denied: sim.write" for e in view.history)
 
     run(bench, scenario)

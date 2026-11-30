@@ -366,7 +366,14 @@ class WorkspaceStore(RunRecords):
         scope_revision: int,
         result_revision: str,
         reference: str,
+        rechecked_revision: str | None = None,
     ) -> Mission:
+        """A mission with a check command is accepted only after its result was rechecked.
+
+        `app.governed.accept_governed` supplies `rechecked_revision`. This stops the ordinary
+        call from skipping that step; it cannot stop code in this process from claiming it.
+        """
+
         def accept(mission: Mission) -> Mission:
             accepted = mission.accept(
                 actor,
@@ -374,6 +381,8 @@ class WorkspaceStore(RunRecords):
                 result_revision=result_revision,
                 reference=reference,
             )
+            if mission.scope.check_command and rechecked_revision != result_revision:
+                raise AuthorizationError("a verified mission is accepted only after a recheck")
             self._require_current(mission.scope)
             return accepted
 

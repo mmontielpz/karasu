@@ -105,12 +105,23 @@ def assess(
             return situation(Condition.BLOCKED, f"{ended} No approved attempts are left.")
         return situation(condition, f"{ended} Run again or cancel.", *start)
     if status is MissionStatus.REPORTED:
-        decide = (Action.ACCEPT, Action.REJECT)
         if mission.report.outcome is Outcome.BLOCKED:
             return situation(
-                Condition.BLOCKED, "Reported blocked. Your decision is needed.", *decide
+                Condition.BLOCKED, "Reported blocked. It cannot be accepted.", Action.REJECT
             )
-        return situation(Condition.WAITING, "Waiting for your acceptance.", *decide)
+        if mission.report.outcome is Outcome.PARTIAL:
+            return situation(
+                Condition.WAITING, "Reported partial. It cannot be accepted.", Action.REJECT
+            )
+        if mission.scope.check_command:
+            return situation(
+                Condition.WAITING,
+                "Passed. Accepting needs a recheck, which the workspace cannot run.",
+                Action.REJECT,
+            )
+        return situation(
+            Condition.WAITING, "Waiting for your acceptance.", Action.ACCEPT, Action.REJECT
+        )
     if status is MissionStatus.REJECTED:
         if attempts_used >= mission.scope.max_attempts:
             return situation(Condition.REJECTED, "Rejected. No approved attempts are left.")

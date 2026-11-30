@@ -136,12 +136,18 @@ def test_an_open_run_must_be_dealt_with_first(store: WorkspaceStore) -> None:
     assert (live.condition, live.actions) == (Condition.RUNNING, {Action.STOP, Action.CANCEL})
 
 
-def test_a_blocked_report_is_blocked_and_still_a_human_decision(store: WorkspaceStore) -> None:
+@pytest.mark.parametrize(
+    ("outcome", "condition"),
+    [(Outcome.BLOCKED, Condition.BLOCKED), (Outcome.PARTIAL, Condition.WAITING)],
+)
+def test_only_a_pass_offers_acceptance(
+    store: WorkspaceStore, outcome: Outcome, condition: Condition
+) -> None:
     mission = mission_in(store, MissionStatus.RUNNING)
-    reported = store.report_mission(mission.id, make_report(outcome=Outcome.BLOCKED))
+    reported = store.report_mission(mission.id, make_report(outcome=outcome))
     situation = assess(reported)
-    assert situation.condition is Condition.BLOCKED
-    assert situation.actions >= {Action.ACCEPT, Action.REJECT}
+    assert situation.condition is condition
+    assert Action.REJECT in situation.actions and Action.ACCEPT not in situation.actions
 
 
 def test_the_latest_run_of_a_mission(store: WorkspaceStore) -> None:

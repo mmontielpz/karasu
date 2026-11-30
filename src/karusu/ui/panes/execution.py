@@ -1,5 +1,6 @@
 """Execution: where the mission stands, the human gates, and what actually happened."""
 
+import json
 from collections.abc import Callable
 from typing import ClassVar
 
@@ -14,7 +15,7 @@ from textual.widgets.option_list import Option
 from karusu.app import Action, Condition, ExecutionView, Scenario
 from karusu.design import SpriteSize
 from karusu.dispatch import StreamEventKind
-from karusu.domain import ContextItemKind, EventKind, Mission
+from karusu.domain import ContextItemKind, EventKind, ExecutionScope, Mission
 from karusu.ui.dialogs import GateDialog, RunDialog
 from karusu.ui.mascot import MascotView
 from karusu.ui.panes.base import Pane
@@ -40,6 +41,26 @@ RAVEN_CELLS = 36
 SHORT_PANE_ROWS = 24
 
 
+def exact(values: tuple[str, ...], empty: str) -> list[str]:
+    """Each value as an escaped string, so nothing shown differs from what is approved."""
+    return [f"  {json.dumps(value)}" for value in values] or [f"  {empty}"]
+
+
+def verification_lines(scope: ExecutionScope) -> list[str]:
+    command = scope.check_command
+    return [
+        "Restriction: protected paths (any change blocks)",
+        *exact(scope.protected_paths, "none"),
+        "Permission: sensitive files that MAY change",
+        *exact(scope.allowed_sensitive_paths, "none"),
+        "Permission: ignored files that MAY appear",
+        *exact(scope.ignorable_paths, "none"),
+        "Check command, run on this computer (program, then each argument)",
+        *exact(command, "none"),
+        *([f"  program SHA-256 {scope.check_program_sha256}"] if command else []),
+    ]
+
+
 def scope_text(mission: Mission, attempts_used: int) -> str:
     scope = mission.scope
     permissions = ", ".join(p.value.replace("_", " ") for p in scope.permissions)
@@ -57,6 +78,7 @@ def scope_text(mission: Mission, attempts_used: int) -> str:
         bullets(scope.constraints),
         "Allowed paths (declared, not enforced)",
         bullets(scope.allowed_paths, "not restricted by the scope"),
+        *verification_lines(scope),
         "Relies on requirements",
         bullets(scope.requirement_ids),
         f"Permissions: {permissions or 'none (read-only)'}",
