@@ -1,7 +1,8 @@
 # Roadmap
 
 Only completed missions are commitments. Later entries are **proposed**; each needs its own
-authorized scope.
+authorized scope. Direction, capability generations (G0–G7) and autonomy levels are in the
+[product vision](product/PRODUCT_VISION.md).
 
 ## Completed
 
@@ -18,17 +19,102 @@ authorized scope.
 | KARUSU-008 | Interactive workspace over local state and the simulated provider ([ADR-007](architecture/ADR-007-WORKSPACE.md)) | Pending |
 | KARUSU-008A | Independent engineering audit: continue with targeted simplification (report held outside the repository) | Accepted |
 | KARUSU-008B (local part) | Documentation alignment and use of the AI-SDLC Lite verifier (local commit `cd42033`) | Accepted |
+| KARUSU-010, slice 1 | Offline verified attempt ([ADR-008](architecture/ADR-008-GOVERNED-ATTEMPT.md); local commit `9298f8e`) | Accepted 2026-11-30 for the **bounded offline proof of concept only** |
+
+The slice 1 review was made by a separate session of the same model, not by an independent
+human; an earlier review by another agent ended incomplete. Its acceptance covers no live
+provider, write-enabled execution, confinement or autonomy level. The limitations in ADR-008
+and the findings N1–N5 in the [backlog](#backlog) remain open.
 
 ## Current
 
 | Mission | Scope | Status |
 | --- | --- | --- |
-| KARUSU-010, slice 1 | Offline verified attempt ([ADR-008](architecture/ADR-008-GOVERNED-ATTEMPT.md)) | Authorized 2026-11-30; owner acceptance pending |
+| Product strategy alignment (not numbered) | Vision, roadmap, backlog and provider scope; documentation only | Authorized 2026-11-30; owner acceptance pending |
+
+## Adoption milestones
+
+Operational readiness, early adoption and autonomy confidence are separate. None is reached.
+
+### Milestone A: operational MVP
+
+One successful governed live Claude Code mission in a disposable repository, with:
+
+- enforced execution boundaries;
+- Gate 1 and Gate 2 integrity;
+- automated verification;
+- persisted results and evidence;
+- safe process cancellation and recovery;
+- an explicit provider commit policy;
+- no unresolved critical live-execution blocker.
+
+### Milestone B: TAKO early adoption
+
+Supervised, low-risk TAKO engineering, after Milestone A, with:
+
+- a verified repository backup;
+- a TAKO-specific preflight;
+- explicit owner authorization, including any change to TAKO;
+- project selection and mission execution through KARUSU;
+- safe recovery and cancellation already demonstrated;
+- direct Claude Code as the fallback;
+- measurement and observation records.
+
+Full L3 repeatability is **not** required first. Safety requirements are not reduced.
+
+The preflight is proposed to cover a clean working tree, the check command, expected ignored
+outputs, Git configuration the verifier accepts and secrets exposure. A mission record is
+proposed to hold time, model, tokens or `UNKNOWN`, human interventions, failures, rework,
+outcome and owner decision. TAKO has not been inspected for this plan.
+
+### Milestone C: L3 operational confidence
+
+- Three consecutive successful autonomous missions within approved boundaries, with no human
+  intervention between Gate 1 and Gate 2.
+- Restart recovery and clean cancellation, each demonstrated in a separate applicable
+  scenario.
+- A cancelled attempt never counts as a successful mission.
+
+These are initial operational confidence criteria, not scientific qualification or
+production certification.
 
 ## Proposed sequence
 
-The order is deliberate: the first slice of 010 precedes 009 (owner decision, 2026-11-30).
-Mission identifiers are unchanged.
+Missions group related backlog entries. Each needs its own authorization.
+
+| Order | Mission | Epics | Leads to |
+| --- | --- | --- | --- |
+| 1 | Protect unpublished history and evidence; settle Claude Code version compatibility, offline | Repository and Evidence Protection; Claude Code Integration | Read-only qualification |
+| 2 | KARUSU-009: qualify read-only planning on live Claude Code, in a disposable repository, with a decision on OS sandboxing | Claude Code Integration | Write execution |
+| 3 | KARUSU-011, first part: write execution with isolation, containment, recovery, commit policy and persisted results; then one governed live write mission | Safe Execution and Recovery; Governed Mission Workspace | Milestone A |
+| 4 | KARUSU-010, remainder for the MVP, and KARUSU-012 re-scoped to TAKO adoption: run and accept in the workspace, project selection, preflight, measurement | Governed Mission Workspace; TAKO Adoption | Milestone B |
+| 5 | Supervised TAKO work that collects the autonomy evidence | Engineering and Developer Experience | Milestone C |
+
+KARUSU-013 (UX and visual refinement) follows observed developer experience needs.
+
+Standing conditions: AI-SDLC Lite stays frozen except for separately authorized critical
+corrections. A provider version is a compatibility condition; supported versions are widened
+only with recorded evidence.
+
+## Mission mapping
+
+Mission identifiers and earlier decisions are unchanged. Generations group capability; they
+are not a strict order of work.
+
+| Generation | Missions and work | State |
+| --- | --- | --- |
+| G0 Governance foundation | 002B, 003, 003A, 004, 005, 008A, 008B local part, 010 slice 1; rest of 008B (remote backup, push, CI, GitHub governance) | Slice 1 accepted offline; rest of 008B **not authorized** |
+| G1 Claude Code native | 006; 009 narrowed to Claude Code; from the 010 remainder, persisted results returned to planning; from 011, sandboxed execution | 006 offline only; rest proposed |
+| G2 Product engineering and developer experience | 007, 007A, 008 (workspace groundwork); 012 re-scoped to TAKO adoption; 013; integrated terminal with its own safety design | 008 acceptance Pending |
+| G3 Claude Code and Codex | Codex part of 009; from the 010 remainder, agent roles and independent review across providers; from 011, the collaborative pilot | Deferred |
+| G4 Multi-provider | AGY | Deferred |
+| G5 Hybrid and local models | None yet | Not planned |
+| G6 Provider-independent capabilities | Potential KERN interoperability | Not planned |
+| G7 Adaptive autonomous engineering | None yet | Research |
+
+### Earlier proposed sequence (superseded)
+
+Kept as a record. The owner decided on 2026-11-30 that the first slice of 010 precedes 009.
 
 | Order | Step | Outcome |
 | --- | --- | --- |
@@ -42,17 +128,105 @@ Mission identifiers are unchanged.
 | Later | Not numbered | Integrated terminal, with its own safety design |
 | Deferred | Not numbered | AGY, until Claude Code and Codex interoperability is established; KERN integration |
 
-The rest of 008B (remote backup of unpushed commits, push, CI and GitHub governance) is
-**not authorized**. It waits for decisions on artwork distribution rights and backup.
+## Backlog
 
-## Open items
+Entries are not missions and authorize nothing.
 
-- Owner decision: authorize Apache-2.0, or choose another license.
-- Owner decision: authorize paid live qualification, with a budget.
-- Determine rights and license for the generated artwork; obtain vector originals.
+- **Class:** D confirmed defect, F observed friction, P planned capability, H research
+  hypothesis.
+- **Gate** (prerequisite): RO before live read-only use; W before live write use; T before
+  TAKO adoption (Milestone B); L later.
+- **Basis:** probe, reproduced in the slice 1 focused review; static, code or file reading;
+  doc, recorded limitation; audit, KARUSU-008A. `F-` and `O-` numbers refer to the audit and
+  to mission observation records held outside the repository.
+
+### Live prerequisites
+
+- **Read-only qualification:** B-01 to B-04, a disposable repository without secrets and
+  sanitized evidence. Write isolation and a commit policy are not required.
+- **Write-enabled execution:** read-only qualification passed, then B-05 as needed, B-06 to
+  B-16 and B-42. Each is fixed, or the owner accepts it explicitly with the reason.
+  Acceptance of a risk cannot replace anything Milestone A lists as required.
+- **Milestone A** also needs the persistence part of B-19. Returning results to planning
+  stays at gate T.
+- Which open entries are critical live-execution blockers is **not yet decided**; each
+  qualification gate must name them.
+
+### Operational epics
+
+| Epic | Entries |
+| --- | --- |
+| Repository and Evidence Protection | B-15, B-16, B-25, B-26 |
+| Claude Code Integration | B-01 to B-06 |
+| Governed Mission Workspace | B-12, B-13, B-14, B-18, B-19 |
+| Safe Execution and Recovery | B-07 to B-11, B-17, B-42 |
+| TAKO Adoption | B-20, B-21, B-23, B-24 |
+| Engineering and Developer Experience | B-22, B-27 |
+| Later, no epic yet | B-28 to B-41 |
+
+### Entries
+
+| ID | Class | Gate | Item | Basis |
+| --- | --- | --- | --- | --- |
+| B-01 | P | RO | Owner authorization and budget for paid probe | ROADMAP, checkpoint |
+| B-02 | F | RO | Installed Claude Code reads 2.1.333; adapter accepts only 2.1.332, so it refuses; every update disables it (F-11) | static, ADR-004 |
+| B-03 | H | RO | The read-only flag set enforces its description (ADR-004 conditions 1-4) | ADR-004, never run |
+| B-04 | P | RO | Owner decides the isolation gap or adds an OS sandbox (condition 5); managed settings and built-in mods; readable workspace content; CLI transcript retention | ADR-004 |
+| B-05 | P | RO | Register a qualified live adapter and connect it to planning (F-01, F-06) | audit |
+| B-06 | P | W | Claude execution capability (adapter is planning only) (F-01) | static |
+| B-07 | P | W | Isolation: writes outside the project, .git changes and hooks (F-05) | doc |
+| B-08 | D | W | N4: check process outlives a killed host | probe |
+| B-09 | P | W | Containment of detached descendants; unconfirmed stop; provider survival after crash | doc ADR-003/004/008 |
+| B-10 | D | W | Recovery: mission stays running after host death; not resumable, only cancel or revise | probe (N4), ADR-008 |
+| B-11 | P | W | Provider commit policy. N2: in-scope commit gets an acceptable PASS | probe |
+| B-12 | D | W | N1: older scope fields unescaped; zero-width dropped, newline imitates heading; stale "not enforced" label | probe |
+| B-13 | H | W | N5: acceptance does not re-hash the check program; probe and decide | static |
+| B-14 | P | W | Authorization integrity: authenticated human actor; recheck claimable in process; recheck-to-decision window | doc |
+| B-15 | P | W | Evidence integrity: evidence, database, baseline, verifier, interpreter, check program and Git are replaceable by the same user; only program content bound | doc |
+| B-16 | P | W | Result identity gaps: ignored content; same-size rewrite with restored times | doc |
+| B-17 | D | T | Database errors unhandled mid-session (F-12) | static: sqlite3.Error only caught at startup |
+| B-18 | P | T | Run and accept governed missions in the product; no caller outside tests and the module | static |
+| B-19 | P | T | Persist the agent result, bounded and digested; return results to planning (F-04, UX-008) | audit |
+| B-20 | P | T | Project selection beyond --workspace (UX-005); TAKO preflight | audit |
+| B-21 | P | T | Per-mission measurement and continuity record | brief, audit |
+| B-22 | P | T | Conversation: real streaming, propose from reply (UX-007) | audit |
+| B-23 | F | T | N3: retry over leftover changes is PARTIAL; clean tree needed between missions | probe |
+| B-24 | F | T | Check program must be a resolved path; a venv python may behave differently | doc |
+| B-25 | F | T | History: 5 commits unpushed, no CI, branch protection unavailable (F-08) | static, audit |
+| B-26 | P | T | Export, backup, retention and deletion of local state | doc ADR-002 |
+| B-27 | F | T | Missions exceed size guide: slice 1 added 1764 lines (F-10, O-41) | static |
+| B-28 | F | L | Suite takes 122 s; earlier two files dominated (F-13) | slice 1 closure, audit |
+| B-29 | D | L | cli imports storage; architecture table omits it (F-17) | static: cli.py:50 |
+| B-30 | D | L | Footer can be cut on narrow terminals (W-8) | doc |
+| B-31 | F | L | Verifier friction, record only (frozen): false_pass noise (O-26), timestamp rule unnamed (O-31), no self-check (O-38), child interpreter flags (O-39), untracked paths read as changed without --hash-untracked (focused review), manual result glue (O-17) | observations |
+| B-32 | F | L | Same-agent verification and writable baselines are not independence (O-33, O-35, O-40) | observations |
+| B-33 | P | L | Independent review role; execution-to-execution handoff (F-03, UX-006) to G3 | audit |
+| B-34 | P | L | Codex adapter (F-02) G3; AGY G4; local models G5; KERN G6 | direction |
+| B-35 | P | L | Artwork rights, license, reuse manifest publication review (F-14) | doc |
+| B-36 | P | L | Windows or other OS; no downgrade path; schema compatibility | doc |
+| B-37 | P | L | Credential screening best effort; transfers not rechecked; single-threaded store | doc ADR-002 |
+| B-38 | P | L | UX debt 001-004, 009; integrated terminal; result/history limits; terminal emulator coverage; UI cancellation only between steps | audit, doc |
+| B-39 | H | L | KARUSU-governed work improves quality or DX over direct Claude Code use | unmeasured |
+| B-40 | H | L | Experience-driven and minimum-sufficient-intelligence selection pay off | unmeasured |
+| B-41 | H | L | A second provider adds value; decide from TAKO evidence | unmeasured |
+| B-42 | H | W | Sandbox (for example bwrap) works with provider login and network | audit, untested |
+
+Audit findings not carried as entries: F-07 (verifier unused) is addressed offline by slice
+1; F-09 (documents in conflict with the accepted direction) is the subject of the strategy
+alignment mission; F-15 (provenance baseline behind) appears addressed by KARUSU-008B; F-16
+(freeze the design pipeline) remains a standing decision.
+
+### Owner decisions pending
+
+- Authorize Apache-2.0, or choose another license.
+- Authorize paid live qualification, with a budget.
+- Destination and authorization for a backup of the unpushed commits; any push.
+- Rights and license for the generated artwork, including whether a private push is allowed;
+  obtain vector originals.
 - Review reuse manifest entries before any publication.
-- Owner decision: authorize extraction of specific candidates, or require reimplementation.
-- Design: how `allowed_paths` is enforced or verified.
-- Design: how a human actor is authenticated at the interface.
-- Design: Windows support for the workspace lock and process handling.
-- Owner decision: authorize a remote backup of the unpushed commits, and its destination.
+- Authorize extraction of specific reuse candidates, or require reimplementation.
+- GitHub governance: CI, branch protection and the rest of 008B.
+- KARUSU-008 acceptance.
+
+Open designs remain for enforcing `allowed_paths` (B-07, B-12), authenticating a human actor
+(B-14) and Windows support (B-36).

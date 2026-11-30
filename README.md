@@ -4,12 +4,19 @@
 
 **Your Agentic Development Workspace.**
 
-An open-source, local-first, provider-agnostic Agentic Development Environment focused on
-efficient engineering workflows and minimal cognitive load.
+KARUSU is an **Intelligent Engineering Workspace**: open-source and local-first by intent,
+built for efficient, governed engineering with minimal cognitive load. The goal is maximum
+reliable autonomy with minimum necessary intervention.
+
+The immediate MVP uses **Claude Code only**. Other providers come later, on the way to
+progressive provider independence ([product vision](docs/product/PRODUCT_VISION.md)).
 
 > **Status: pre-alpha.** The interactive workspace runs with a **simulated provider only**:
 > no model is called, nothing is executed and your repository is only read. A Claude Code
-> planning adapter exists, tested offline, with **live dispatch disabled**.
+> planning adapter exists, tested offline, with **live dispatch disabled**. A verified
+> mission attempt is proven offline with test providers
+> ([ADR-008](docs/architecture/ADR-008-GOVERNED-ATTEMPT.md)); the workspace cannot run it.
+> Autonomous engineering is a target, not a current capability.
 >
 > **License: none granted yet.** Apache-2.0 is proposed and awaits owner authorization. The
 > repository is private; "open-source" describes the intended product, not its current terms.
