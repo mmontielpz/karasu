@@ -1,0 +1,251 @@
+[perch / full / idle]
+     ▄▄▄▄
+   ▄██▀███▄
+▄██▀███████▄
+    ███▀▀▀▀██▄
+    ████▄    █▄
+     ▀████▄▄▀██▄
+       █▀▀█   ██
+  ▄▄▄▄██▄██▄▄▄ ▀
+· idle
+
+[perch / full / thinking]
+     ▄▄▄▄
+   ▄██▀███▄      █ █ █
+▄██▀███████▄
+    ███▀▀▀▀██▄
+    ████▄    █▄
+     ▀████▄▄▀██▄
+       █▀▀█   ██
+  ▄▄▄▄██▄██▄▄▄ ▀
+… thinking
+
+[perch / full / working]
+     ▄▄▄▄        ▀▄
+   ▄██▀███▄       ▄▀
+▄██▀███████▄     ▀ ▀▀▀
+    ███▀▀▀▀██▄
+    ████▄    █▄
+     ▀████▄▄▀██▄
+       █▀▀█   ██
+  ▄▄▄▄██▄██▄▄▄ ▀
+› working
+
+[perch / full / waiting]
+     ▄▄▄▄        ▄▀▀▀▄
+   ▄██▀███▄        ▄▀
+▄██▀███████▄       ▄
+    ███▀▀▀▀██▄
+    ████▄    █▄
+     ▀████▄▄▀██▄
+       █▀▀█   ██
+  ▄▄▄▄██▄██▄▄▄ ▀
+? waiting
+
+[perch / full / completed]
+     ▄▄▄▄            ▄
+   ▄██▀███▄      ▄ ▄▀
+▄██▀███████▄      ▀
+    ███▀▀▀▀██▄
+    ████▄    █▄
+     ▀████▄▄▀██▄
+       █▀▀█   ██
+  ▄▄▄▄██▄██▄▄▄ ▀
+✓ completed
+
+[perch / full / error]
+     ▄▄▄▄          █
+   ▄██▀███▄        █
+▄██▀███████▄       ▄
+    ███▀▀▀▀██▄
+    ████▄    █▄
+     ▀████▄▄▀██▄
+       █▀▀█   ██
+  ▄▄▄▄██▄██▄▄▄ ▀
+! error
+
+[perch / compact / idle]
+ ▄█▀█▄
+▀▀▀████▄
+   ▀█▄ ▀█▄
+    ▄█▀█ ▀
+· idle
+
+[perch / compact / thinking]
+ ▄█▀█▄
+▀▀▀████▄   █ █ █
+   ▀█▄ ▀█▄
+    ▄█▀█ ▀
+… thinking
+
+[perch / compact / working]
+ ▄█▀█▄     ▀▄
+▀▀▀████▄    ▄▀
+   ▀█▄ ▀█▄ ▀ ▀▀▀
+    ▄█▀█ ▀
+› working
+
+[perch / compact / waiting]
+ ▄█▀█▄     ▄▀▀▀▄
+▀▀▀████▄     ▄▀
+   ▀█▄ ▀█▄   ▄
+    ▄█▀█ ▀
+? waiting
+
+[perch / compact / completed]
+ ▄█▀█▄         ▄
+▀▀▀████▄   ▄ ▄▀
+   ▀█▄ ▀█▄  ▀
+    ▄█▀█ ▀
+✓ completed
+
+[perch / compact / error]
+ ▄█▀█▄       █
+▀▀▀████▄     █
+   ▀█▄ ▀█▄   ▄
+    ▄█▀█ ▀
+! error
+
+[perch / text / idle]
+· idle
+
+[perch / text / thinking]
+… thinking
+
+[perch / text / working]
+› working
+
+[perch / text / waiting]
+? waiting
+
+[perch / text / completed]
+✓ completed
+
+[perch / text / error]
+! error
+
+[crest / full / idle]
+      ▄▄▄▄
+   ▄████████▄
+  ██  ████  ██
+  ████████████
+  ▀███ ██ ███▀
+  ▄▄▀██▄▄██▀▄▄
+▄█▀██▄▀██▀▄██▀█▄
+▀▀▀ ▀▀▀  ▀▀▀ ▀▀▀
+· idle
+
+[crest / full / thinking]
+      ▄▄▄▄
+   ▄████████▄    █ █ █
+  ██  ████  ██
+  ████████████
+  ▀███ ██ ███▀
+  ▄▄▀██▄▄██▀▄▄
+▄█▀██▄▀██▀▄██▀█▄
+▀▀▀ ▀▀▀  ▀▀▀ ▀▀▀
+… thinking
+
+[crest / full / working]
+      ▄▄▄▄       ▀▄
+   ▄████████▄     ▄▀
+  ██  ████  ██   ▀ ▀▀▀
+  ████████████
+  ▀███ ██ ███▀
+  ▄▄▀██▄▄██▀▄▄
+▄█▀██▄▀██▀▄██▀█▄
+▀▀▀ ▀▀▀  ▀▀▀ ▀▀▀
+› working
+
+[crest / full / waiting]
+      ▄▄▄▄       ▄▀▀▀▄
+   ▄████████▄      ▄▀
+  ██  ████  ██     ▄
+  ████████████
+  ▀███ ██ ███▀
+  ▄▄▀██▄▄██▀▄▄
+▄█▀██▄▀██▀▄██▀█▄
+▀▀▀ ▀▀▀  ▀▀▀ ▀▀▀
+? waiting
+
+[crest / full / completed]
+      ▄▄▄▄           ▄
+   ▄████████▄    ▄ ▄▀
+  ██  ████  ██    ▀
+  ████████████
+  ▀███ ██ ███▀
+  ▄▄▀██▄▄██▀▄▄
+▄█▀██▄▀██▀▄██▀█▄
+▀▀▀ ▀▀▀  ▀▀▀ ▀▀▀
+✓ completed
+
+[crest / full / error]
+      ▄▄▄▄         █
+   ▄████████▄      █
+  ██  ████  ██     ▄
+  ████████████
+  ▀███ ██ ███▀
+  ▄▄▀██▄▄██▀▄▄
+▄█▀██▄▀██▀▄██▀█▄
+▀▀▀ ▀▀▀  ▀▀▀ ▀▀▀
+! error
+
+[crest / compact / idle]
+ ▄██████▄
+ █▄████▄█
+  █▄▀▀▄█
+▄█▀▄██▄▀█▄
+· idle
+
+[crest / compact / thinking]
+ ▄██████▄
+ █▄████▄█  █ █ █
+  █▄▀▀▄█
+▄█▀▄██▄▀█▄
+… thinking
+
+[crest / compact / working]
+ ▄██████▄  ▀▄
+ █▄████▄█   ▄▀
+  █▄▀▀▄█   ▀ ▀▀▀
+▄█▀▄██▄▀█▄
+› working
+
+[crest / compact / waiting]
+ ▄██████▄  ▄▀▀▀▄
+ █▄████▄█    ▄▀
+  █▄▀▀▄█     ▄
+▄█▀▄██▄▀█▄
+? waiting
+
+[crest / compact / completed]
+ ▄██████▄      ▄
+ █▄████▄█  ▄ ▄▀
+  █▄▀▀▄█    ▀
+▄█▀▄██▄▀█▄
+✓ completed
+
+[crest / compact / error]
+ ▄██████▄    █
+ █▄████▄█    █
+  █▄▀▀▄█     ▄
+▄█▀▄██▄▀█▄
+! error
+
+[crest / text / idle]
+· idle
+
+[crest / text / thinking]
+… thinking
+
+[crest / text / working]
+› working
+
+[crest / text / waiting]
+? waiting
+
+[crest / text / completed]
+✓ completed
+
+[crest / text / error]
+! error

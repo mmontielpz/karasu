@@ -1,0 +1,251 @@
+[perch / full / idle]
+     ____
+   _##"###_
+_##"#######_
+    ###""""##_
+    ####_    #_
+     "####__"##_
+       #""#   ##
+  ____##_##___ "
+. idle
+
+[perch / full / thinking]
+     ____
+   _##"###_      # # #
+_##"#######_
+    ###""""##_
+    ####_    #_
+     "####__"##_
+       #""#   ##
+  ____##_##___ "
+~ thinking
+
+[perch / full / working]
+     ____        "_
+   _##"###_       _"
+_##"#######_     " """
+    ###""""##_
+    ####_    #_
+     "####__"##_
+       #""#   ##
+  ____##_##___ "
+> working
+
+[perch / full / waiting]
+     ____        _"""_
+   _##"###_        _"
+_##"#######_       _
+    ###""""##_
+    ####_    #_
+     "####__"##_
+       #""#   ##
+  ____##_##___ "
+? waiting
+
+[perch / full / completed]
+     ____            _
+   _##"###_      _ _"
+_##"#######_      "
+    ###""""##_
+    ####_    #_
+     "####__"##_
+       #""#   ##
+  ____##_##___ "
++ completed
+
+[perch / full / error]
+     ____          #
+   _##"###_        #
+_##"#######_       _
+    ###""""##_
+    ####_    #_
+     "####__"##_
+       #""#   ##
+  ____##_##___ "
+! error
+
+[perch / compact / idle]
+ _#"#_
+"""####_
+   "#_ "#_
+    _#"# "
+. idle
+
+[perch / compact / thinking]
+ _#"#_
+"""####_   # # #
+   "#_ "#_
+    _#"# "
+~ thinking
+
+[perch / compact / working]
+ _#"#_     "_
+"""####_    _"
+   "#_ "#_ " """
+    _#"# "
+> working
+
+[perch / compact / waiting]
+ _#"#_     _"""_
+"""####_     _"
+   "#_ "#_   _
+    _#"# "
+? waiting
+
+[perch / compact / completed]
+ _#"#_         _
+"""####_   _ _"
+   "#_ "#_  "
+    _#"# "
++ completed
+
+[perch / compact / error]
+ _#"#_       #
+"""####_     #
+   "#_ "#_   _
+    _#"# "
+! error
+
+[perch / text / idle]
+. idle
+
+[perch / text / thinking]
+~ thinking
+
+[perch / text / working]
+> working
+
+[perch / text / waiting]
+? waiting
+
+[perch / text / completed]
++ completed
+
+[perch / text / error]
+! error
+
+[crest / full / idle]
+      ____
+   _########_
+  ##  ####  ##
+  ############
+  "### ## ###"
+  __"##__##"__
+_#"##_"##"_##"#_
+""" """  """ """
+. idle
+
+[crest / full / thinking]
+      ____
+   _########_    # # #
+  ##  ####  ##
+  ############
+  "### ## ###"
+  __"##__##"__
+_#"##_"##"_##"#_
+""" """  """ """
+~ thinking
+
+[crest / full / working]
+      ____       "_
+   _########_     _"
+  ##  ####  ##   " """
+  ############
+  "### ## ###"
+  __"##__##"__
+_#"##_"##"_##"#_
+""" """  """ """
+> working
+
+[crest / full / waiting]
+      ____       _"""_
+   _########_      _"
+  ##  ####  ##     _
+  ############
+  "### ## ###"
+  __"##__##"__
+_#"##_"##"_##"#_
+""" """  """ """
+? waiting
+
+[crest / full / completed]
+      ____           _
+   _########_    _ _"
+  ##  ####  ##    "
+  ############
+  "### ## ###"
+  __"##__##"__
+_#"##_"##"_##"#_
+""" """  """ """
++ completed
+
+[crest / full / error]
+      ____         #
+   _########_      #
+  ##  ####  ##     _
+  ############
+  "### ## ###"
+  __"##__##"__
+_#"##_"##"_##"#_
+""" """  """ """
+! error
+
+[crest / compact / idle]
+ _######_
+ #_####_#
+  #_""_#
+_#"_##_"#_
+. idle
+
+[crest / compact / thinking]
+ _######_
+ #_####_#  # # #
+  #_""_#
+_#"_##_"#_
+~ thinking
+
+[crest / compact / working]
+ _######_  "_
+ #_####_#   _"
+  #_""_#   " """
+_#"_##_"#_
+> working
+
+[crest / compact / waiting]
+ _######_  _"""_
+ #_####_#    _"
+  #_""_#     _
+_#"_##_"#_
+? waiting
+
+[crest / compact / completed]
+ _######_      _
+ #_####_#  _ _"
+  #_""_#    "
+_#"_##_"#_
++ completed
+
+[crest / compact / error]
+ _######_    #
+ #_####_#    #
+  #_""_#     _
+_#"_##_"#_
+! error
+
+[crest / text / idle]
+. idle
+
+[crest / text / thinking]
+~ thinking
+
+[crest / text / working]
+> working
+
+[crest / text / waiting]
+? waiting
+
+[crest / text / completed]
++ completed
+
+[crest / text / error]
+! error

@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="552" viewBox="0 0 680 552" role="img">
+<title>Obsidian Rose palette</title>
+<rect x="0" y="0" width="680" height="552" fill="#0A0E14"/>
+<text x="24" y="40" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="20" font-weight="700" fill="#E6EDF3" textLength="156" lengthAdjust="spacing">Obsidian Rose</text>
+<rect x="24" y="60" width="96" height="36" fill="#334155"/>
+<rect x="26" y="62" width="92" height="32" fill="#0A0E14"/>
+<text x="144" y="83" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="16" fill="#E6EDF3" textLength="90" lengthAdjust="spacing">background</text>
+<text x="312" y="83" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="16" fill="#94A3B8" textLength="63" lengthAdjust="spacing">#0A0E14</text>
+<text x="424" y="83" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="16" fill="#94A3B8" textLength="189" lengthAdjust="spacing"> 1.00:1 on background</text>
+<rect x="24" y="108" width="96" height="36" fill="#334155"/>
+<rect x="26" y="110" width="92" height="32" fill="#111827"/>
+<text x="144" y="131" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="16" fill="#E6EDF3" textLength="63" lengthAdjust="spacing">surface</text>
+<text x="312" y="131" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="16" fill="#94A3B8" textLength="63" lengthAdjust="spacing">#111827</text>
+<text x="424" y="131" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="16" fill="#94A3B8" textLength="189" lengthAdjust="spacing"> 1.09:1 on background</text>
+<rect x="24" y="156" width="96" height="36" fill="#334155"/>
+<rect x="26" y="158" width="92" height="32" fill="#1F2937"/>
+<text x="144" y="179" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="16" fill="#E6EDF3" textLength="72" lengthAdjust="spacing">elevated</text>
+<text x="312" y="179" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="16" fill="#94A3B8" textLength="63" lengthAdjust="spacing">#1F2937</text>
+<text x="424" y="179" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="16" fill="#94A3B8" textLength="189" lengthAdjust="spacing"> 1.32:1 on background</text>
+<rect x="24" y="204" width="96" height="36" fill="#334155"/>
+<rect x="26" y="206" width="92" height="32" fill="#334155"/>
+<text x="144" y="227" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="16" fill="#E6EDF3" textLength="54" lengthAdjust="spacing">border</text>
+<text x="312" y="227" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="16" fill="#94A3B8" textLength="63" lengthAdjust="spacing">#334155</text>
+<text x="424" y="227" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="16" fill="#94A3B8" textLength="189" lengthAdjust="spacing"> 1.87:1 on background</text>
+<rect x="24" y="252" width="96" height="36" fill="#334155"/>
+<rect x="26" y="254" width="92" height="32" fill="#94A3B8"/>
+<text x="144" y="275" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="16" fill="#E6EDF3" textLength="90" lengthAdjust="spacing">text-muted</text>
+<text x="312" y="275" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="16" fill="#94A3B8" textLength="63" lengthAdjust="spacing">#94A3B8</text>
+<text x="424" y="275" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="16" fill="#94A3B8" textLength="189" lengthAdjust="spacing"> 7.54:1 on background</text>
+<rect x="24" y="300" width="96" height="36" fill="#334155"/>
+<rect x="26" y="302" width="92" height="32" fill="#E6EDF3"/>
+<text x="144" y="323" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="16" fill="#E6EDF3" textLength="36" lengthAdjust="spacing">text</text>
+<text x="312" y="323" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="16" fill="#94A3B8" textLength="63" lengthAdjust="spacing">#E6EDF3</text>
+<text x="424" y="323" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="16" fill="#94A3B8" textLength="189" lengthAdjust="spacing">16.37:1 on background</text>
+<rect x="24" y="348" width="96" height="36" fill="#334155"/>
+<rect x="26" y="350" width="92" height="32" fill="#FF4D9A"/>
+<text x="144" y="371" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="16" fill="#E6EDF3" textLength="54" lengthAdjust="spacing">accent</text>
+<text x="312" y="371" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="16" fill="#94A3B8" textLength="63" lengthAdjust="spacing">#FF4D9A</text>
+<text x="424" y="371" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="16" fill="#94A3B8" textLength="189" lengthAdjust="spacing"> 6.24:1 on background</text>
+<rect x="24" y="396" width="96" height="36" fill="#334155"/>
+<rect x="26" y="398" width="92" height="32" fill="#10B981"/>
+<text x="144" y="419" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="16" fill="#E6EDF3" textLength="63" lengthAdjust="spacing">success</text>
+<text x="312" y="419" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="16" fill="#94A3B8" textLength="63" lengthAdjust="spacing">#10B981</text>
+<text x="424" y="419" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="16" fill="#94A3B8" textLength="189" lengthAdjust="spacing"> 7.62:1 on background</text>
+<rect x="24" y="444" width="96" height="36" fill="#334155"/>
+<rect x="26" y="446" width="92" height="32" fill="#F59E0B"/>
+<text x="144" y="467" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="16" fill="#E6EDF3" textLength="63" lengthAdjust="spacing">warning</text>
+<text x="312" y="467" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="16" fill="#94A3B8" textLength="63" lengthAdjust="spacing">#F59E0B</text>
+<text x="424" y="467" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="16" fill="#94A3B8" textLength="189" lengthAdjust="spacing"> 9.01:1 on background</text>
+<rect x="24" y="492" width="96" height="36" fill="#334155"/>
+<rect x="26" y="494" width="92" height="32" fill="#EF4444"/>
+<text x="144" y="515" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="16" fill="#E6EDF3" textLength="45" lengthAdjust="spacing">error</text>
+<text x="312" y="515" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="16" fill="#94A3B8" textLength="63" lengthAdjust="spacing">#EF4444</text>
+<text x="424" y="515" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="16" fill="#94A3B8" textLength="189" lengthAdjust="spacing"> 5.14:1 on background</text>
+</svg>

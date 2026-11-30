@@ -12,15 +12,16 @@ authorized scope.
 | KARUSU-003A | Private GitHub repository created and `main` verified | Accepted |
 | KARUSU-004 | Domain contracts and local persistence ([ADR-002](architecture/ADR-002-DOMAIN-AND-PERSISTENCE.md)) | Accepted |
 | KARUSU-005 | Reuse assessment, provider contract, fake provider and domain refinements ([ADR-003](architecture/ADR-003-PROVIDER-FOUNDATION.md)) | Accepted for offline development |
-| KARUSU-006 | Claude Code read-only planning adapter, offline only ([ADR-004](architecture/ADR-004-CLAUDE-CODE-PLANNING.md)) | Pending |
+| KARUSU-006 | Claude Code read-only planning adapter, offline only ([ADR-004](architecture/ADR-004-CLAUDE-CODE-PLANNING.md)) | Accepted for offline implementation |
+| KARUSU-007 | Obsidian Rose tokens, Textual theme, raven candidates and brand assets ([ADR-005](architecture/ADR-005-VISUAL-IDENTITY.md)) | Pending |
 
 ## Proposed sequence
 
 | Step | Outcome |
 | --- | --- |
-| KARUSU-007 | Qualify the planning policy with a bounded, explicitly authorized live probe in a disposable repository; decide on OS sandboxing. |
+| KARUSU-008 | Textual two-pane shell over local state and the fake provider, using the accepted identity |
+| Later | Qualify the planning policy with a bounded, explicitly authorized live probe in a disposable repository; decide on OS sandboxing |
 | Later | Claude Code execution with enforced permissions and result verification |
-| Later | Textual two-pane shell and Obsidian Rose tokens |
 | Later | End-to-end mission flow under AI-SDLC Lite |
 | After MVP | Codex and KERN integration |
 
@@ -28,6 +29,7 @@ authorized scope.
 
 - Owner decision: authorize Apache-2.0, or choose another license.
 - Owner decision: authorize paid live qualification, with a budget.
+- Owner decision: choose the raven and wordmark candidates, and how brand fonts are shipped.
 - Review reuse manifest entries before any publication.
 - Owner decision: authorize extraction of specific candidates, or require reimplementation.
 - Design: how `allowed_paths` is enforced or verified.

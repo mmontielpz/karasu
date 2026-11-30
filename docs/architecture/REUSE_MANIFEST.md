@@ -2,9 +2,10 @@
 
 Provenance record for any code, asset or substantial design taken from outside this
 repository. **No external code or assets have been copied.** One process description is
-adapted (R-001) and one design influence is accepted for internal development (R-002).
-Inspection findings are
-in the [reuse assessment](REUSE_ASSESSMENT.md). Dependencies are tracked in `uv.lock`.
+adapted (R-001), one design influence is accepted for internal development (R-002), and one
+visual technique was suggested by the owner (R-004). Inspection findings are in the
+[reuse assessment](REUSE_ASSESSMENT.md). Dependencies are tracked in `uv.lock`, and artwork in
+the [asset provenance](../product/ASSET_PROVENANCE.md).
 
 ## Candidate sources
 
@@ -39,6 +40,7 @@ Pattern adaptation also gets an entry. It must be written fresh, without copying
 | R-001 | `mmontielpz/ai-sdlc-lite` at `db18f9da5652872fbdd31c05e605083979c58ab9`: `AGENTS.md`, `WORKFLOW.md`, `README.md`, `TASK.md`, `CHECKLIST.md`, `.agents/skills/ai-sdlc-lite/SKILL.md` | AI-SDLC Lite contributors; MIT | Pattern, summarized in new wording; no tooling or templates taken | `AGENTS.md` (documentation; no tests) | KARUSU-004 brief, 2026-11-29: align `AGENTS.md`. Terms under a future KARUSU license not addressed. |
 | R-002 | T-Platform `134b5af8`, T-Runtime `68d390b8`, TAKO `57b351d8` (paths in the assessment) | Owner appears as sole commit author of the files checked; employer or client claims unknown. TAKO Apache-2.0; others unlicensed | Ideas only; written fresh, no source text | `src/karusu/providers/`, `dispatch.py`; `tests/test_dispatch.py` | **Conceptually accepted for internal development** (KARUSU-006 brief, 2026-11-29), subject to publication review. No source extraction. |
 | R-003 | Claude Code CLI 2.1.332 help and `code.claude.com/docs`, read 2026-11-29 | Anthropic; documentation and product terms apply | Interface facts only (flags, message shapes); no code or documentation text copied; fixtures hand-written | `src/karusu/providers/claude_code/`; `tests/test_claude_code.py`, `cli_double.py` | KARUSU-006 brief: implement from verified public CLI behavior. |
+| R-004 | TAKO, as described in the KARUSU-007 brief; no revision, since no TAKO file was opened for it | TAKO Apache-2.0 | Concept only: mascots defined as pixel grids; no source text or artwork | `src/karusu/design/`; `tests/test_design.py` | KARUSU-007 brief, 2026-11-30: conceptual inspiration only. |
 
 ### R-001 notes
 
