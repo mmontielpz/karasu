@@ -1,0 +1,45 @@
+# KARUSU
+
+**Your Agentic Development Workspace.**
+
+An open-source, local-first, provider-agnostic Agentic Development Environment focused on
+efficient engineering workflows and minimal cognitive load.
+
+> **Status: pre-alpha.** Only the package foundation and a minimal CLI exist. There is no
+> workspace UI and no provider integration yet.
+>
+> **License: none granted yet.** Apache-2.0 is proposed and awaits owner authorization. The
+> repository is private; "open-source" describes the intended product, not its current terms.
+
+## Requirements
+
+- [uv](https://docs.astral.sh/uv/)
+- Python 3.11 or newer (development default: 3.12)
+
+## Quick start
+
+```sh
+uv sync
+uv run karusu --version
+uv run karusu --help
+```
+
+## Development
+
+```sh
+uv run pytest
+uv run ruff check .
+uv run ruff format --check .
+```
+
+## Documentation
+
+| Document | Answers |
+| --- | --- |
+| [Product vision](docs/product/PRODUCT_VISION.md) | What KARUSU is and why |
+| [Design system](docs/product/DESIGN_SYSTEM.md) | How it looks and behaves |
+| [Architecture](docs/architecture/ARCHITECTURE.md) | How it is structured |
+| [ADR-001](docs/architecture/ADR-001-MVP-FOUNDATION.md) | Why the MVP is built this way |
+| [Reuse manifest](docs/architecture/REUSE_MANIFEST.md) | Where external code may come from |
+| [Roadmap](docs/ROADMAP.md) | What happens next |
+| [AGENTS.md](AGENTS.md) | Rules for contributors and coding agents |

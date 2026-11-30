@@ -1,0 +1,42 @@
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14.0"]
+build-backend = "uv_build"
+
+[project]
+name = "karusu"
+version = "0.1.0.dev0"
+description = "KARUSU: your agentic development workspace."
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{ name = "Miguel Lopez" }]
+# No `license` field: licensing awaits owner authorization (see docs/architecture/ADR-001).
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Environment :: Console",
+    "Programming Language :: Python :: 3 :: Only",
+    # Makes PyPI reject uploads until publication is authorized.
+    "Private :: Do Not Upload",
+]
+dependencies = ["textual>=8.2,<9"]
+
+[project.scripts]
+karusu = "karusu.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=9,<10",
+    "ruff>=0.17,<0.18",
+]
+
+[tool.pytest.ini_options]
+minversion = "9.0"
+testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers", "--strict-config"]
+filterwarnings = ["error"]
+xfail_strict = true
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["B", "E", "F", "I", "RUF", "SIM", "UP", "W"]
