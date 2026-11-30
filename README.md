@@ -5,8 +5,9 @@
 An open-source, local-first, provider-agnostic Agentic Development Environment focused on
 efficient engineering workflows and minimal cognitive load.
 
-> **Status: pre-alpha.** The package, a minimal CLI, the domain contracts and local
-> persistence exist. There is no workspace UI and no provider integration yet.
+> **Status: pre-alpha.** The package, a minimal CLI, domain contracts, local persistence and
+> a provider contract with an offline fake exist. There is no workspace UI and no live
+> provider integration yet.
 >
 > **License: none granted yet.** Apache-2.0 is proposed and awaits owner authorization. The
 > repository is private; "open-source" describes the intended product, not its current terms.
@@ -41,6 +42,8 @@ uv run ruff format --check .
 | [Architecture](docs/architecture/ARCHITECTURE.md) | How it is structured |
 | [ADR-001](docs/architecture/ADR-001-MVP-FOUNDATION.md) | Why the MVP is built this way |
 | [ADR-002](docs/architecture/ADR-002-DOMAIN-AND-PERSISTENCE.md) | Domain contracts, persistence and limits |
+| [ADR-003](docs/architecture/ADR-003-PROVIDER-FOUNDATION.md) | Provider contract, dispatch and refinements |
+| [Reuse assessment](docs/architecture/REUSE_ASSESSMENT.md) | What earlier implementations offer |
 | [Reuse manifest](docs/architecture/REUSE_MANIFEST.md) | Where external code may come from |
 | [Roadmap](docs/ROADMAP.md) | What happens next |
 | [AGENTS.md](AGENTS.md) | Rules for contributors and coding agents |

@@ -35,13 +35,25 @@ class MissionStatus(StrEnum):
 
 _S = MissionStatus
 
+DEFAULT_MAX_ATTEMPTS = 3  # The first attempt and two retries.
+MAX_ATTEMPTS_CEILING = 10
+
+
+class Permission(StrEnum):
+    """What execution may do beyond reading. Nothing is granted unless the scope lists it."""
+
+    WRITE_FILES = "write_files"
+    RUN_COMMANDS = "run_commands"
+    NETWORK_ACCESS = "network_access"
+
+
 MISSION_TRANSITIONS: dict[MissionStatus, frozenset[MissionStatus]] = {
     _S.DRAFT: frozenset({_S.DRAFT, _S.PROPOSED, _S.CANCELLED}),
     _S.PROPOSED: frozenset({_S.DRAFT, _S.AUTHORIZED, _S.CANCELLED}),
     _S.AUTHORIZED: frozenset({_S.DRAFT, _S.RUNNING, _S.CANCELLED}),
     _S.RUNNING: frozenset({_S.DRAFT, _S.REPORTED, _S.CANCELLED}),
     _S.REPORTED: frozenset({_S.DRAFT, _S.ACCEPTED, _S.REJECTED, _S.CANCELLED}),
-    _S.REJECTED: frozenset({_S.DRAFT, _S.CANCELLED}),
+    _S.REJECTED: frozenset({_S.DRAFT, _S.AUTHORIZED, _S.CANCELLED}),
     _S.ACCEPTED: frozenset(),
     _S.CANCELLED: frozenset(),
 }
@@ -77,6 +89,8 @@ class ExecutionScope:
     exclusions: tuple[str, ...] = ()
     constraints: tuple[str, ...] = ()
     requirement_ids: tuple[str, ...] = ()
+    permissions: tuple[Permission, ...] = ()
+    max_attempts: int = DEFAULT_MAX_ATTEMPTS
     revision: int = 1
 
     def __post_init__(self) -> None:
@@ -95,6 +109,13 @@ class ExecutionScope:
             require_relative_path(path, "scope.allowed_paths")
         for requirement_id in self.requirement_ids:
             require_id(requirement_id, "req", "scope.requirement_ids")
+        object.__setattr__(self, "permissions", tuple(self.permissions))
+        for permission in self.permissions:
+            require_type(permission, Permission, "scope.permissions")
+        if len(set(self.permissions)) != len(self.permissions):
+            raise ValidationError("scope.permissions cannot repeat")
+        if type(self.max_attempts) is not int or not 1 <= self.max_attempts <= MAX_ATTEMPTS_CEILING:
+            raise ValidationError(f"scope.max_attempts must be 1 to {MAX_ATTEMPTS_CEILING}")
         if type(self.revision) is not int or self.revision < 1:
             raise ValidationError("scope.revision must be a positive integer")
 
@@ -197,12 +218,21 @@ class Mission:
         self, actor: Actor, *, scope_revision: int, reference: str, at: datetime | None = None
     ) -> "Mission":
         """Gate 1: a human approves the scope revision they reviewed."""
-        self._require_transition(MissionStatus.AUTHORIZED)
+        self._require_status(MissionStatus.PROPOSED, MissionStatus.AUTHORIZED)
         at = at or utc_now()
         approval = HumanDecision(
             actor=actor, scope_revision=scope_revision, reference=reference, decided_at=at
         )
         return self._to(MissionStatus.AUTHORIZED, at, approval=approval)
+
+    def retry(self, actor: Actor, *, scope_revision: int, at: datetime | None = None) -> "Mission":
+        """A human allows more work on a rejected result, under the unchanged approval."""
+        self._require_status(MissionStatus.REJECTED, MissionStatus.AUTHORIZED)
+        if actor.kind is not ActorKind.HUMAN:
+            raise AuthorizationError("only a human can allow a retry")
+        if scope_revision != self.scope.revision:
+            raise AuthorizationError("retry does not match the current scope revision")
+        return self._to(MissionStatus.AUTHORIZED, at, report=None, acceptance=None)
 
     def start(self, session: AgentSession, *, at: datetime | None = None) -> "Mission":
         self._require_transition(MissionStatus.RUNNING)
@@ -269,6 +299,10 @@ class Mission:
         if self.report is None or self.report.result_revision != result_revision:
             raise AuthorizationError("decision does not match the reported result revision")
         return self._to(target, at, acceptance=decision)
+
+    def _require_status(self, source: MissionStatus, target: MissionStatus) -> None:
+        if self.status is not source:
+            raise TransitionError(f"mission cannot move from {self.status} to {target}")
 
     def _require_transition(self, target: MissionStatus) -> None:
         if target not in MISSION_TRANSITIONS[self.status]:

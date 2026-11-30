@@ -50,6 +50,7 @@ OPERATIONS: dict[str, Callable[[Mission], Mission]] = {
     "accept": lambda m: m.accept(HUMAN, **decision_args(m)),
     "reject": lambda m: m.reject(HUMAN, **decision_args(m)),
     "cancel": lambda m: m.cancel(HUMAN),
+    "retry": lambda m: m.retry(HUMAN, scope_revision=m.scope.revision),
 }
 
 # Written out independently of the implementation's table.
@@ -64,7 +65,7 @@ ALLOWED: dict[MissionStatus, dict[str, MissionStatus]] = {
         "reject": S.REJECTED,
         "cancel": S.CANCELLED,
     },
-    S.REJECTED: {"revise": S.DRAFT, "cancel": S.CANCELLED},
+    S.REJECTED: {"revise": S.DRAFT, "retry": S.AUTHORIZED, "cancel": S.CANCELLED},
     S.ACCEPTED: {},
     S.CANCELLED: {},
 }
@@ -113,6 +114,7 @@ def test_transition_table_matches_the_operations() -> None:
         (S.REPORTED, lambda m: m.accept(AGENT, **decision_args(m))),
         (S.REPORTED, lambda m: m.reject(AGENT, **decision_args(m))),
         (S.RUNNING, lambda m: m.cancel(AGENT)),
+        (S.REJECTED, lambda m: m.retry(AGENT, scope_revision=1)),
     ],
 )
 def test_agents_cannot_pass_human_gates(status: MissionStatus, operation: Callable) -> None:

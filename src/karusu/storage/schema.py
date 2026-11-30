@@ -105,4 +105,31 @@ _V1 = (
     ),
 )
 
-MIGRATIONS: tuple[tuple[str, ...], ...] = (_V1,)
+_V2 = (
+    """CREATE TABLE runs (
+        sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+        id TEXT NOT NULL UNIQUE,
+        session_id TEXT NOT NULL REFERENCES sessions (id),
+        mission_id TEXT,
+        scope_revision INTEGER,
+        provider TEXT NOT NULL,
+        status TEXT NOT NULL,
+        error TEXT,
+        external_session_id TEXT,
+        usage TEXT,
+        started_at TEXT NOT NULL,
+        finished_at TEXT,
+        FOREIGN KEY (mission_id, scope_revision) REFERENCES mission_scopes (mission_id, revision)
+    ) STRICT""",
+    "CREATE UNIQUE INDEX runs_open_session ON runs (session_id) WHERE finished_at IS NULL",
+    """CREATE UNIQUE INDEX runs_open_mission ON runs (mission_id)
+        WHERE finished_at IS NULL AND mission_id IS NOT NULL""",
+    "CREATE INDEX runs_by_attempt ON runs (mission_id, scope_revision)",
+    """CREATE TRIGGER runs_finished_no_update BEFORE UPDATE ON runs
+        WHEN OLD.finished_at IS NOT NULL
+        BEGIN SELECT RAISE(ABORT, 'finished runs are immutable'); END""",
+    """CREATE TRIGGER runs_no_delete BEFORE DELETE ON runs
+        BEGIN SELECT RAISE(ABORT, 'runs is append-only'); END""",
+)
+
+MIGRATIONS: tuple[tuple[str, ...], ...] = (_V1, _V2)

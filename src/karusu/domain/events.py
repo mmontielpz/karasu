@@ -31,6 +31,8 @@ class EventKind(StrEnum):
     SESSION_OPENED = "session_opened"
     SESSION_CLOSED = "session_closed"
     CONTEXT_TRANSFERRED = "context_transferred"
+    RUN_STARTED = "run_started"
+    RUN_FINISHED = "run_finished"
     ACTIVITY = "activity"
     CHECK = "check"
     ERROR = "error"

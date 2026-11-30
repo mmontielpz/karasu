@@ -3,6 +3,7 @@ import stat
 import subprocess
 import sys
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -70,7 +71,7 @@ def test_every_contract_round_trips_across_a_reopen(store_path: Path, workspace:
         decision = Decision(workspace_id=workspace.id, statement="SQLite", rationale="stdlib")
         store.add_record(requirement)
         store.add_record(decision)
-        decision = store.move_record(decision.id, RecordStatus.ACCEPTED)
+        decision = store.move_record(decision.id, RecordStatus.ACCEPTED, HUMAN)
 
         planner = planning_session(store)
         conversation = Conversation(workspace_id=workspace.id, title="Plan")
@@ -420,11 +421,11 @@ def test_record_replacement_must_exist_and_be_current(store: WorkspaceStore) -> 
     )
     store.add_record(old)
     store.add_record(retired)
-    store.move_record(retired.id, RecordStatus.REJECTED)
+    store.move_record(retired.id, RecordStatus.REJECTED, HUMAN)
     with pytest.raises(NotFoundError):
-        store.move_record(old.id, RecordStatus.SUPERSEDED, superseded_by="req_" + "0" * 32)
+        store.move_record(old.id, RecordStatus.SUPERSEDED, HUMAN, superseded_by="req_" + "0" * 32)
     with pytest.raises(TransitionError):
-        store.move_record(old.id, RecordStatus.SUPERSEDED, superseded_by=retired.id)
+        store.move_record(old.id, RecordStatus.SUPERSEDED, HUMAN, superseded_by=retired.id)
     assert store.get_record(old.id) == old
 
 
@@ -500,7 +501,7 @@ def test_unsupported_schema_versions_are_refused(
     store_path: Path, workspace: Workspace, version: int
 ) -> None:
     WorkspaceStore.create(store_path, workspace).close()
-    assert get_version(store_path) == len(schema.MIGRATIONS) == 1
+    assert get_version(store_path) == len(schema.MIGRATIONS) == 2
     set_version(store_path, version)
     with pytest.raises(SchemaVersionError):
         WorkspaceStore.open(store_path)
@@ -516,7 +517,7 @@ def test_older_stores_are_migrated(
     with WorkspaceStore.open(store_path) as store:
         assert store.workspace == workspace
         store._db.execute("SELECT * FROM added")
-    assert get_version(store_path) == 2
+    assert get_version(store_path) == 3
 
 
 def test_failed_migration_changes_nothing(
@@ -528,7 +529,7 @@ def test_failed_migration_changes_nothing(
     with pytest.raises(InvalidStoreError):
         WorkspaceStore.open(store_path)
     monkeypatch.undo()
-    assert get_version(store_path) == 1
+    assert get_version(store_path) == 2
     with WorkspaceStore.open(store_path) as store:
         assert not store._db.execute("SELECT 1 FROM sqlite_master WHERE name = 'added'").fetchone()
 
@@ -539,6 +540,7 @@ def test_document_drift_and_confinement(workspace: Workspace, tmp_path: Path) ->
     note.write_text("one", encoding="utf-8")
     reference = describe_document(workspace, "note.md", "Note")
     assert document_is_current(workspace, reference)
+    assert not document_is_current(workspace, replace(reference, size_bytes=0))  # Understated.
     note.write_text("two", encoding="utf-8")
     assert not document_is_current(workspace, reference)
     note.unlink()

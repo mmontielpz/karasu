@@ -39,4 +39,6 @@ def document_is_current(workspace: Workspace, reference: DocumentReference) -> b
         data = _read(workspace, reference.path)
     except (OSError, RuntimeError, ValidationError):  # RuntimeError: symlink loop before 3.13
         return False
-    return hashlib.sha256(data).hexdigest() == reference.sha256
+    return (
+        len(data) == reference.size_bytes and hashlib.sha256(data).hexdigest() == reference.sha256
+    )

@@ -4,8 +4,8 @@ import pytest
 from conftest import HUMAN, planning_session, running_mission
 
 from karusu.domain import (
-    MAX_CONTEXT_BYTES,
-    MAX_CONTEXT_ITEMS,
+    DEFAULT_CONTEXT_BYTES,
+    DEFAULT_CONTEXT_ITEMS,
     ActorKind,
     ContextItemKind,
     Conversation,
@@ -132,7 +132,7 @@ def test_transfer_requires_two_open_sessions_of_different_kinds(store: Workspace
 
 @pytest.mark.parametrize(
     ("count", "text"),
-    [(MAX_CONTEXT_ITEMS + 1, "r"), (MAX_CONTEXT_ITEMS + 1, "x" * 2000), (0, "")],
+    [(DEFAULT_CONTEXT_ITEMS + 1, "r"), (DEFAULT_CONTEXT_ITEMS + 1, "x" * 2000), (0, "")],
 )
 def test_transfer_is_bounded_and_never_empty(store: WorkspaceStore, count: int, text: str) -> None:
     planner, run = planning_session(store), running_mission(store)
@@ -150,7 +150,7 @@ def test_transfer_byte_budget_counts_document_size(store: WorkspaceStore) -> Non
         path="big.md",
         title="Big",
         sha256="0" * 64,
-        size_bytes=MAX_CONTEXT_BYTES + 1,
+        size_bytes=DEFAULT_CONTEXT_BYTES + 1,
     )
     store.add_document(document)
     with pytest.raises(ValidationError, match="bytes"):
@@ -162,7 +162,7 @@ def test_repeated_and_retired_items_are_refused(store: WorkspaceStore) -> None:
     (record_id,) = add_requirements(store)
     with pytest.raises(ValidationError, match="repeat"):
         store.transfer_context(planner.id, run.session.id, [record_id, record_id], actor=HUMAN)
-    store.move_record(record_id, RecordStatus.REJECTED)
+    store.move_record(record_id, RecordStatus.REJECTED, HUMAN)
     with pytest.raises(ValidationError, match="rejected"):
         store.transfer_context(planner.id, run.session.id, [record_id], actor=HUMAN)
 

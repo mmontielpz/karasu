@@ -22,9 +22,34 @@ from karusu.domain.planning import RETIRED_STATUSES, Decision, PlanningRecord, R
 from karusu.domain.session import AgentSession, SessionStatus
 
 MAX_DOCUMENT_BYTES = 256 * 1024
-MAX_CONTEXT_ITEMS = 32
-MAX_CONTEXT_BYTES = 64 * 1024
+DEFAULT_CONTEXT_ITEMS = 32
+DEFAULT_CONTEXT_BYTES = 64 * 1024
+CONTEXT_ITEMS_CEILING = 128
+CONTEXT_BYTES_CEILING = 256 * 1024
 MAX_BRIEF_CHARS = 4000
+
+
+@dataclass(frozen=True, kw_only=True)
+class ContextLimits:
+    """How much context may move at once. Configurable up to fixed ceilings."""
+
+    max_items: int = DEFAULT_CONTEXT_ITEMS
+    max_bytes: int = DEFAULT_CONTEXT_BYTES
+
+    def __post_init__(self) -> None:
+        for name, ceiling in (
+            ("max_items", CONTEXT_ITEMS_CEILING),
+            ("max_bytes", CONTEXT_BYTES_CEILING),
+        ):
+            value = getattr(self, name)
+            if type(value) is not int or not 1 <= value <= ceiling:
+                raise ValidationError(f"limits.{name} must be 1 to {ceiling}")
+
+    def check(self, items: int, size_bytes: int) -> None:
+        if items > self.max_items:
+            raise ValidationError(f"context exceeds {self.max_items} items")
+        if size_bytes > self.max_bytes:
+            raise ValidationError(f"context exceeds {self.max_bytes} bytes")
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -105,12 +130,14 @@ class ContextTransfer:
             raise ValidationError("context cannot be transferred to the same session")
         if not self.items and not self.brief.strip():
             raise ValidationError("a transfer needs at least one item or a brief")
-        if len(self.items) > MAX_CONTEXT_ITEMS:
-            raise ValidationError(f"a transfer exceeds {MAX_CONTEXT_ITEMS} items")
         if len(set(self.items)) != len(self.items):
             raise ValidationError("a transfer cannot repeat an item")
-        if type(self.size_bytes) is not int or not 0 <= self.size_bytes <= MAX_CONTEXT_BYTES:
-            raise ValidationError(f"a transfer exceeds {MAX_CONTEXT_BYTES} bytes of context")
+        if type(self.size_bytes) is not int or self.size_bytes < 0:
+            raise ValidationError("transfer.size_bytes must be a non-negative integer")
+        # Stored transfers are held to the ceilings; `compose` applies the configured limits.
+        ContextLimits(max_items=CONTEXT_ITEMS_CEILING, max_bytes=CONTEXT_BYTES_CEILING).check(
+            len(self.items), self.size_bytes
+        )
 
     @classmethod
     def compose(
@@ -121,6 +148,7 @@ class ContextTransfer:
         *,
         actor: Actor,
         brief: str = "",
+        limits: ContextLimits | None = None,
     ) -> "ContextTransfer":
         if source.workspace_id != target.workspace_id or any(
             record.workspace_id != source.workspace_id for record in records
@@ -148,6 +176,7 @@ class ContextTransfer:
                 raise ValidationError("only requirements, decisions and documents transfer")
             items.append(ContextItem(kind, record.id))
             size += record_size
+        (limits or ContextLimits()).check(len(items), size)
         return cls(
             workspace_id=source.workspace_id,
             source_session_id=source.id,

@@ -12,7 +12,9 @@ from karusu.domain import (
     HumanDecision,
     MissionReport,
     Outcome,
+    Permission,
     ProviderRef,
+    Usage,
 )
 
 
@@ -42,12 +44,34 @@ def dump_scope(scope: ExecutionScope) -> str:
             "exclusions": scope.exclusions,
             "constraints": scope.constraints,
             "requirement_ids": scope.requirement_ids,
+            "permissions": [permission.value for permission in scope.permissions],
+            "max_attempts": scope.max_attempts,
         }
     )
 
 
 def load_scope(text: str, revision: int) -> ExecutionScope:
-    return ExecutionScope(**json.loads(text), revision=revision)
+    # Scopes written before permissions existed load with none granted.
+    data = json.loads(text)
+    permissions = tuple(Permission(value) for value in data.pop("permissions", ()))
+    return ExecutionScope(**data, permissions=permissions, revision=revision)
+
+
+def dump_usage(usage: Usage | None) -> str | None:
+    if usage is None:
+        return None
+    return dump(
+        {
+            "input_tokens": usage.input_tokens,
+            "output_tokens": usage.output_tokens,
+            "cost_usd": usage.cost_usd,
+            "duration_ms": usage.duration_ms,
+        }
+    )
+
+
+def load_usage(text: str | None) -> Usage | None:
+    return None if text is None else Usage(**json.loads(text))
 
 
 def dump_decision(decision: HumanDecision | None) -> str | None:

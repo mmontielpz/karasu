@@ -1,6 +1,7 @@
 """Module boundaries from docs/architecture/ARCHITECTURE.md."""
 
 import ast
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -27,7 +28,11 @@ def is_within(module: str, package: str) -> bool:
 
 @pytest.mark.parametrize(
     ("package", "internal"),
-    [("domain", ("karusu.domain",)), ("storage", ("karusu.domain", "karusu.storage"))],
+    [
+        ("domain", ("karusu.domain",)),
+        ("storage", ("karusu.domain", "karusu.storage")),
+        ("providers", ("karusu.domain", "karusu.providers")),
+    ],
 )
 def test_layers_import_only_the_standard_library_and_allowed_packages(
     package: str, internal: tuple[str, ...]
@@ -51,3 +56,11 @@ def test_domain_loads_without_persistence_or_ui() -> None:
         [sys.executable, "-c", code], capture_output=True, text=True, timeout=30
     )
     assert (result.returncode, result.stdout) == (0, "[]\n")
+
+
+def test_domain_and_dispatch_name_no_vendor() -> None:
+    vendors = ("claude", "anthropic", "codex", "openai", "gemini", "kern")
+    paths = [*(SOURCE / "domain").glob("*.py"), *(SOURCE / "providers").glob("*.py")]
+    for path in [*paths, SOURCE / "dispatch.py"]:
+        words = set(re.findall(r"[a-z]+", path.read_text(encoding="utf-8").lower()))
+        assert not words & set(vendors), path.name

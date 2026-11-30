@@ -4,6 +4,8 @@
 - Mission: KARUSU-004
 - Status: **Accepted for implementation** under the mission brief; owner acceptance of the
   result is a separate decision
+- Amended by [ADR-003](ADR-003-PROVIDER-FOUNDATION.md): rework after rejection, requirement
+  retirement, configurable context limits and schema version 2
 
 ## Context
 

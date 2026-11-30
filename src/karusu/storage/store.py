@@ -14,6 +14,8 @@ from karusu.domain import (
     Actor,
     ActorKind,
     AgentSession,
+    AuthorizationError,
+    ContextLimits,
     ContextTransfer,
     Conversation,
     Decision,
@@ -36,6 +38,7 @@ from karusu.domain import (
     ValidationError,
     Workspace,
 )
+from karusu.domain.common import require_text
 from karusu.domain.events import mission_event, require_activity_allowed
 from karusu.domain.planning import RETIRED_STATUSES
 from karusu.storage import schema
@@ -48,6 +51,7 @@ from karusu.storage.errors import (
     StorageError,
     WorkspaceMismatchError,
 )
+from karusu.storage.runs import RunRecords
 
 MAX_PAGE = 500
 BUSY_TIMEOUT_SECONDS = 5.0
@@ -84,7 +88,7 @@ def _migrate(connection: sqlite3.Connection) -> None:
         raise
 
 
-class WorkspaceStore:
+class WorkspaceStore(RunRecords):
     """Persistent state of exactly one workspace. Use from a single thread."""
 
     def __init__(self, connection: sqlite3.Connection) -> None:
@@ -251,8 +255,14 @@ class WorkspaceStore:
         return tuple(self._record(row) for row in rows)
 
     def move_record(
-        self, record_id: str, status: RecordStatus, *, superseded_by: str | None = None
+        self,
+        record_id: str,
+        status: RecordStatus,
+        actor: Actor,
+        *,
+        superseded_by: str | None = None,
     ) -> Requirement | Decision:
+        """Change a record's status. Retiring a requirement revokes authority that relies on it."""
         with self.transaction():
             record = self.get_record(record_id).move_to(status, superseded_by=superseded_by)
             if superseded_by and self.get_record(superseded_by).status in RETIRED_STATUSES:
@@ -261,6 +271,8 @@ class WorkspaceStore:
                 "UPDATE records SET status = ?, superseded_by = ? WHERE id = ?",
                 (record.status.value, record.superseded_by, record.id),
             )
+            if status in RETIRED_STATUSES:
+                self._revoke_missions_relying_on(record, actor)
         return record
 
     # Missions
@@ -309,13 +321,28 @@ class WorkspaceStore:
     def authorize_mission(
         self, mission_id: str, actor: Actor, *, scope_revision: int, reference: str
     ) -> Mission:
-        return self._advance(
-            mission_id,
-            actor,
-            lambda mission: mission.authorize(
+        def authorize(mission: Mission) -> Mission:
+            authorized = mission.authorize(
                 actor, scope_revision=scope_revision, reference=reference
-            ),
-        )
+            )
+            self._require_current(mission.scope)
+            return authorized
+
+        return self._advance(mission_id, actor, authorize)
+
+    def retry_mission(
+        self, mission_id: str, actor: Actor, *, scope_revision: int, reference: str
+    ) -> Mission:
+        """Reopen a rejected mission for another attempt, without changing its scope."""
+        require_text(reference, "retry.reference", 500)
+
+        def retry(mission: Mission) -> Mission:
+            authorized = mission.retry(actor, scope_revision=scope_revision)
+            self._require_current(mission.scope)
+            self._require_attempt_left(mission)
+            return authorized
+
+        return self._advance(mission_id, actor, retry, reason=reference)
 
     def start_mission(self, mission_id: str, session_id: str, actor: Actor) -> Mission:
         return self._advance(
@@ -323,9 +350,13 @@ class WorkspaceStore:
         )
 
     def report_mission(self, mission_id: str, report: MissionReport) -> Mission:
-        return self._advance(
-            mission_id, report.actor, lambda mission: mission.record_report(report)
-        )
+        def record(mission: Mission) -> Mission:
+            reported = mission.record_report(report)
+            if self._has_open_run(mission_id=mission.id):
+                raise TransitionError("a mission cannot be reported while a run is unfinished")
+            return reported
+
+        return self._advance(mission_id, report.actor, record)
 
     def accept_mission(
         self,
@@ -336,16 +367,17 @@ class WorkspaceStore:
         result_revision: str,
         reference: str,
     ) -> Mission:
-        return self._advance(
-            mission_id,
-            actor,
-            lambda mission: mission.accept(
+        def accept(mission: Mission) -> Mission:
+            accepted = mission.accept(
                 actor,
                 scope_revision=scope_revision,
                 result_revision=result_revision,
                 reference=reference,
-            ),
-        )
+            )
+            self._require_current(mission.scope)
+            return accepted
+
+        return self._advance(mission_id, actor, accept)
 
     def reject_mission(
         self,
@@ -521,6 +553,7 @@ class WorkspaceStore:
         *,
         actor: Actor,
         brief: str = "",
+        limits: ContextLimits | None = None,
     ) -> ContextTransfer:
         with self.transaction():
             source = self.get_session(source_session_id)
@@ -531,6 +564,7 @@ class WorkspaceStore:
                 [self._transferable(record_id) for record_id in record_ids],
                 actor=actor,
                 brief=brief,
+                limits=limits,
             )
             self._insert(
                 "transfers",
@@ -622,6 +656,22 @@ class WorkspaceStore:
     def _require_own(self, workspace_id: str) -> None:
         if workspace_id != self.workspace.id:
             raise WorkspaceMismatchError("record belongs to another workspace")
+
+    def _require_current(self, scope: ExecutionScope) -> None:
+        for requirement_id in scope.requirement_ids:
+            status = self.get_record(requirement_id).status
+            if status in RETIRED_STATUSES:
+                raise AuthorizationError(f"scope relies on {status} {requirement_id}")
+
+    def _revoke_missions_relying_on(self, record: PlanningRecord, actor: Actor) -> None:
+        for mission in self.list_missions():
+            if record.id in mission.scope.requirement_ids and mission.permits_execution_sessions:
+                self._advance(
+                    mission.id,
+                    actor,
+                    lambda current: current.revise(current.scope),
+                    reason=f"requirement {record.id} {record.status}",
+                )
 
     def _require_page(self, limit: int) -> None:
         if not 1 <= limit <= MAX_PAGE:
