@@ -2,14 +2,19 @@
 
 **Obsidian Rose.** Japanese-inspired minimalism: dark, technical, calm, with a rose accent.
 
-Status: tokens, Textual theme, mascot and brand assets are implemented. **All artwork is a
-candidate pending owner visual acceptance.** The workspace UI is not built yet.
+**Visual authority:** the owner's
+[branding reference](../../assets/canonical/reference/branding-board.png).
+
+Status: tokens, Textual theme, mascot states and brand artwork are integrated. **The adapted
+raven awaits owner visual acceptance.** The workspace UI is not built yet; its
+[layout requirements](WORKSPACE_REQUIREMENTS.md) are recorded.
 
 | See it | How |
 | --- | --- |
+| Original beside integrated | [Visual comparison](reviews/karusu-007a-visual-comparison.png) |
 | Assets, states and palette | [assets/README.md](../../assets/README.md) |
 | Mascot in the current terminal | `uv run python -m karusu.design show` |
-| Theme and mascot in Textual | `uv run python -m karusu.ui.preview` (`c` switches raven, `q` quits) |
+| Theme and mascot in Textual | `uv run python -m karusu.ui.preview` (`q` quits) |
 
 ## Principles
 
@@ -21,7 +26,8 @@ candidate pending owner visual acceptance.** The workspace UI is not built yet.
 - **No dashboard of cards.** Do not box every piece of information.
 - **No decorative motion.** Motion and color signal state changes only.
 - **Responsive.** Layouts shrink by dropping detail, never by clipping meaning.
-- **Two-pane model** (later). Execution left, planning right; focus is always unambiguous.
+- **Workspace modes** (later). Dual by default, Quad for oversight, Focus for one capability
+  ([requirements](WORKSPACE_REQUIREMENTS.md)).
 
 ## Palette
 
@@ -33,7 +39,7 @@ no color literals; tests compare it with this table.
 | `background` | `#0A0E14` | Application background | `$background` |
 | `surface` | `#111827` | Panes and bars | `$surface` |
 | `elevated` | `#1F2937` | Overlays and raised areas | `$panel` |
-| `border` | `#334155` | Resting dividers; raven plumage | `$border-blurred` |
+| `border` | `#334155` | Resting dividers | `$border-blurred` |
 | `text-muted` | `#94A3B8` | Secondary text | `$text-muted` |
 | `text` | `#E6EDF3` | Primary text | `$foreground` |
 | `accent` | `#FF4D9A` | Focus and primary action | `$accent`, `$primary`, `$border` |
@@ -76,32 +82,64 @@ has it; the pixel wordmark looks the same everywhere.
 `App.register_theme` and style with the variables above. Textual derives extra shades (hover,
 muted and tinted variants); those are not canonical tokens, and their contrast is unchecked.
 
+## Brand artwork
+
+Use the imported files; do not redraw, recolor or stretch them.
+
+| Asset | File | Pixels |
+| --- | --- | --- |
+| README header | [`readme-header.png`](../../assets/canonical/brand/readme-header.png) | 1254×363 |
+| Horizontal wordmark | [`wordmark-horizontal.png`](../../assets/canonical/brand/wordmark-horizontal.png) | 246×47 |
+| Stacked logo | [`logo-stacked.png`](../../assets/canonical/brand/logo-stacked.png) | 200×112 |
+| Icon | [`icon.png`](../../assets/canonical/brand/icon.png) | 116×80 |
+| App icon | [`app-icon.png`](../../assets/canonical/brand/app-icon.png) | 113×113 |
+
+They are opaque raster crops on a dark background, at the resolution of the reference. There
+are no vector originals. The board labels the app icon 256×256; no such original was supplied.
+In the terminal the wordmark is text: `< KARUSU >`, brackets in `accent`.
+
 ## Mascot
 
-An original pixel raven drawn for KARUSU
-([provenance](ASSET_PROVENANCE.md)). It never obstructs work and never animates.
+The KARUSU raven: side profile facing right, dark plumage with a swept crest, metallic gray
+beak and feet, a rose eye in a dark patch and a rose wing stripe. It never obstructs work and
+never animates. See [provenance](ASSET_PROVENANCE.md).
 
-### Candidates
-
-| Candidate | Drawing | Sizes (pixels) |
+| Size | Pixels | Terminal cells with indicator and caption |
 | --- | --- | --- |
-| `perch` (default for now) | Side profile on a branch | 16×16, 10×8 |
-| `crest` | Front-facing head and shoulders | 16×16, 10×8 |
+| `large` | 24×22 | 34×12 |
+| `standard` | 16×16 | 26×9 |
+| `compact` (head) | 12×8 | 22×5 |
 
-Wordmark candidates: `pixel` (drawn letters) and `type` (JetBrains Mono).
+### Artwork colors
+
+For the raven only, never for text or interface elements. Its rose is `accent`.
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `raven-ink` | `#151421` | Eye patch and shadow |
+| `raven-plumage` | `#282638` | Body |
+| `raven-feather` | `#49445F` | Lit feather edges |
+| `raven-steel` | `#817B9D` | Crest, wing rim, beak, feet |
+| `raven-glint` | `#B9B5CB` | Highlights |
+| `raven-rose-shadow` | `#A52C70` | Underside of the wing stripe |
 
 ### States
 
-Each state has its own badge shape and symbol, so it reads without color.
+The raven is identical in every state. An indicator, symbol and caption show the state, so it
+reads without color.
 
-| State | Symbol | Badge | Shown only when |
+| State | Symbol | Indicator | Shown only when |
 | --- | --- | --- | --- |
 | `idle` | `·` | None | Nothing is running and no decision is pending |
-| `thinking` | `…` | Dots | A live run's latest event is not a tool use |
-| `working` | `›` | Prompt | A live run's latest event is a tool use |
-| `waiting` | `?` | Question mark | A mission awaits plan approval or acceptance |
-| `completed` | `✓` | Check | A run finished, or the mission was accepted |
-| `error` | `!` | Exclamation mark, red eyes | A run failed, timed out, was interrupted, or is unfinished and untracked |
+| `thinking` | `…` | Three dots | A live run's latest event is not a tool use |
+| `working` | `</>` | Code mark | A live run's latest event is a tool use |
+| `waiting` | `?` | Amber question mark | A mission awaits plan approval or acceptance |
+| `completed` | `✓` | Green boxed check | A run finished, or the mission was accepted |
+| `error` | `!` | Red warning triangle | A run failed, timed out, was interrupted, or is unfinished and untracked |
+
+The board's states map to these as recorded in
+[ADR-006](../architecture/ADR-006-CANONICAL-BRANDING.md). "Verified" is never claimed for a
+finished run, and the board's "Sleeping" sprite is unused.
 
 ### Truthfulness rules
 
@@ -122,16 +160,19 @@ ends.
 
 | Available | Drawn |
 | --- | --- |
-| At least 22×9 cells | Full raven, badge and caption |
-| At least 16×5 cells | Compact raven, badge and caption |
+| At least 34×12 cells | Large raven, indicator and caption |
+| At least 26×9 cells | Standard raven, indicator and caption |
+| At least 22×5 cells | Raven head, indicator and caption |
 | Less | Symbol and caption on one line, cut with `…` |
 | 24-bit or 256 colors | Colored half blocks |
-| `NO_COLOR`, fewer colors, or `show` into a pipe | Single-color silhouette |
+| `NO_COLOR`, fewer colors, or `show` into a pipe | Single-color silhouette; the eye stays lit in its patch |
 | No Unicode | ASCII silhouette |
+
+`MascotView` draws the largest size that fits, up to the limit it is given.
 
 ## Assets
 
-Every file under [`assets/`](../../assets/README.md) is generated from
+Files in `assets/brand`, `assets/mascot` and `assets/previews` are generated from
 [`karusu.design`](../../src/karusu/design/). Edit the definitions, then:
 
 ```sh
@@ -139,8 +180,11 @@ uv run python -m karusu.design build
 uv run python -m karusu.design check
 ```
 
+Files in `assets/canonical` are imported artwork and are never generated.
+
 ## Awaiting the owner
 
-- Choose a raven candidate and a wordmark, or ask for revisions.
-- Decide whether to bundle JetBrains Mono or convert typeset logos to outlines.
-- Choose which header, if any, goes into the README.
+- Accept the adapted raven at each size, or mark what differs from the reference.
+- Confirm the state mapping, especially `completed` using the "Verified" check and `error`
+  using the "Blocked" triangle in red.
+- Supply vector or high-resolution brand originals, if available.

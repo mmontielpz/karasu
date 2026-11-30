@@ -3,7 +3,8 @@
 A **modular monolith**: one installable Python package, one local process, explicit internal
 boundaries. Rationale is in [ADR-001](ADR-001-MVP-FOUNDATION.md),
 [ADR-002](ADR-002-DOMAIN-AND-PERSISTENCE.md), [ADR-003](ADR-003-PROVIDER-FOUNDATION.md),
-[ADR-004](ADR-004-CLAUDE-CODE-PLANNING.md) and [ADR-005](ADR-005-VISUAL-IDENTITY.md).
+[ADR-004](ADR-004-CLAUDE-CODE-PLANNING.md), [ADR-005](ADR-005-VISUAL-IDENTITY.md) and
+[ADR-006](ADR-006-CANONICAL-BRANDING.md).
 
 ## Implemented
 

@@ -19,7 +19,9 @@ One workspace, two complementary sides:
 - Planning and execution run in **independent sessions**.
 - They share **persistent engineering context** only through **explicit contracts**.
 - Interaction is **keyboard-first**, with **progressive disclosure** of detail.
-- Identity: Obsidian Rose palette and an original pixel-art raven mascot
+- Layouts: Dual by default, Quad and Focus
+  ([workspace requirements](WORKSPACE_REQUIREMENTS.md)).
+- Identity: Obsidian Rose palette and the KARUSU pixel-art raven
   (see the [design system](DESIGN_SYSTEM.md)).
 
 ## Principles

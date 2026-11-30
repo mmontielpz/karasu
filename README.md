@@ -1,5 +1,7 @@
 # KARUSU
 
+![KARUSU: Your Agentic Development Workspace.](assets/canonical/brand/readme-header.png)
+
 **Your Agentic Development Workspace.**
 
 An open-source, local-first, provider-agnostic Agentic Development Environment focused on
@@ -27,7 +29,8 @@ uv run karusu --help
 
 ## Visual identity
 
-Candidates pending visual acceptance: see the [asset gallery](assets/README.md), or run:
+The owner's branding reference is the visual authority. The terminal raven adapted from it
+awaits visual acceptance: see the [asset gallery](assets/README.md), or run:
 
 ```sh
 uv run python -m karusu.design show
@@ -49,12 +52,14 @@ uv run ruff format --check .
 | [Product vision](docs/product/PRODUCT_VISION.md) | What KARUSU is and why |
 | [Design system](docs/product/DESIGN_SYSTEM.md) | How it looks and behaves |
 | [Asset provenance](docs/product/ASSET_PROVENANCE.md) | Where artwork comes from |
+| [Workspace requirements](docs/product/WORKSPACE_REQUIREMENTS.md) | Dual, Quad and Focus layouts to come |
 | [Architecture](docs/architecture/ARCHITECTURE.md) | How it is structured |
 | [ADR-001](docs/architecture/ADR-001-MVP-FOUNDATION.md) | Why the MVP is built this way |
 | [ADR-002](docs/architecture/ADR-002-DOMAIN-AND-PERSISTENCE.md) | Domain contracts, persistence and limits |
 | [ADR-003](docs/architecture/ADR-003-PROVIDER-FOUNDATION.md) | Provider contract, dispatch and refinements |
 | [ADR-004](docs/architecture/ADR-004-CLAUDE-CODE-PLANNING.md) | Claude Code adapter, safety and live readiness |
 | [ADR-005](docs/architecture/ADR-005-VISUAL-IDENTITY.md) | Visual identity and presentation layers |
+| [ADR-006](docs/architecture/ADR-006-CANONICAL-BRANDING.md) | Canonical artwork and state mapping |
 | [Reuse assessment](docs/architecture/REUSE_ASSESSMENT.md) | What earlier implementations offer |
 | [Reuse manifest](docs/architecture/REUSE_MANIFEST.md) | Where external code may come from |
 | [Roadmap](docs/ROADMAP.md) | What happens next |

@@ -11,8 +11,8 @@ from enum import StrEnum
 from functools import cache
 
 from karusu.design.mascot import STATE_STYLES, MascotState, Pixels, compose
-from karusu.design.sprites import DEFAULT_CANDIDATE
-from karusu.design.tokens import COLORS, rgb
+from karusu.design.sprites import SpriteSize
+from karusu.design.tokens import PIXEL_COLORS, rgb
 
 
 class ColorDepth(StrEnum):
@@ -24,7 +24,7 @@ class ColorDepth(StrEnum):
 @dataclass(frozen=True)
 class Cell:
     char: str
-    fg: str | None = None  # Palette tokens; None keeps the terminal's own color.
+    fg: str | None = None  # Color tokens; None keeps the terminal's own color.
     bg: str | None = None
 
 
@@ -32,7 +32,7 @@ Line = tuple[Cell, ...]
 
 _UNICODE = {(True, True): "█", (True, False): "▀", (False, True): "▄", (False, False): " "}
 _ASCII = {(True, True): "#", (True, False): '"', (False, True): "_", (False, False): " "}
-_REQUIRED = "▀▄█·…\u203a✓"  # Every non-ASCII character this module may emit.
+_REQUIRED = "▀▄█·…✓"  # Every non-ASCII character this module may emit.
 
 
 def half_blocks(pixels: Pixels, *, color: bool = True, unicode: bool = True) -> tuple[Line, ...]:
@@ -82,9 +82,9 @@ def render_mascot(
     height: int,
     depth: ColorDepth = ColorDepth.TRUECOLOR,
     unicode: bool = True,
-    candidate: str = DEFAULT_CANDIDATE,
+    largest: SpriteSize = SpriteSize.LARGE,
 ) -> tuple[Line, ...]:
-    """The largest layout that fits: full art, compact art, or the caption line alone.
+    """The largest layout that fits, up to `largest`, or the caption line alone.
 
     Captions are plain single-width text. No line is wider than `width`.
     """
@@ -99,10 +99,9 @@ def render_mascot(
         unicode=unicode,
         fg=style.color if color else None,
     )
-    for compact in (False, True):
-        pixels = compose(
-            state, candidate=candidate, compact=compact, silhouette=not (color and unicode)
-        )
+    sizes = list(SpriteSize)
+    for size in sizes[sizes.index(largest) :]:
+        pixels = compose(state, size=size, silhouette=not (color and unicode))
         rows = (len(pixels) + 1) // 2
         if len(pixels[0]) > width or rows + 1 > height:
             continue
@@ -133,9 +132,9 @@ def _sgr(cell: Cell, depth: ColorDepth) -> str:
         if token is None or depth == ColorDepth.NONE:
             continue
         if depth == ColorDepth.TRUECOLOR:
-            codes.append(f"{layer};2;{';'.join(map(str, rgb(COLORS[token])))}")
+            codes.append(f"{layer};2;{';'.join(map(str, rgb(PIXEL_COLORS[token])))}")
         else:
-            codes.append(f"{layer};5;{_indexed(COLORS[token])}")
+            codes.append(f"{layer};5;{_indexed(PIXEL_COLORS[token])}")
     return f"\x1b[{';'.join(codes)}m" if codes else ""
 
 

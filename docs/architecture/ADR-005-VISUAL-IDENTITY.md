@@ -4,6 +4,8 @@
 - Mission: KARUSU-007
 - Status: **Accepted for implementation** under the mission brief; owner acceptance of the
   result, including the artwork, is a separate decision
+- Amended by: [ADR-006](ADR-006-CANONICAL-BRANDING.md), which supersedes the artwork
+  candidates and drawn wordmark
 
 ## Context
 

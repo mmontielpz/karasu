@@ -4,7 +4,7 @@ Standard library only, with no knowledge of application state or any UI toolkit.
 """
 
 from karusu.design.mascot import STATE_STYLES, MascotState, StateStyle, compose
-from karusu.design.sprites import DEFAULT_CANDIDATE, SPRITES, Sprite
+from karusu.design.sprites import RAVEN, SpriteSize
 from karusu.design.terminal import (
     Cell,
     ColorDepth,
@@ -14,11 +14,13 @@ from karusu.design.terminal import (
     to_ansi,
 )
 from karusu.design.tokens import (
+    ART_COLORS,
     BRAND_FONT,
     COLORS,
     INTERFACE_FONT,
     MIN_TEXT_CONTRAST,
     NAME,
+    PIXEL_COLORS,
     SURFACES,
     TAGLINE,
     TEXT_ON,
@@ -26,13 +28,14 @@ from karusu.design.tokens import (
 )
 
 __all__ = [
+    "ART_COLORS",
     "BRAND_FONT",
     "COLORS",
-    "DEFAULT_CANDIDATE",
     "INTERFACE_FONT",
     "MIN_TEXT_CONTRAST",
     "NAME",
-    "SPRITES",
+    "PIXEL_COLORS",
+    "RAVEN",
     "STATE_STYLES",
     "SURFACES",
     "TAGLINE",
@@ -40,7 +43,7 @@ __all__ = [
     "Cell",
     "ColorDepth",
     "MascotState",
-    "Sprite",
+    "SpriteSize",
     "StateStyle",
     "compose",
     "contrast",

@@ -1,33 +1,21 @@
-"""Deterministic, self-contained SVG: logos, README headers, mascot states and preview sheets.
+"""Deterministic, self-contained SVG: mascot states, marks and preview sheets.
 
-Nothing is loaded from outside the file. Typeset text names JetBrains Mono and falls back to
-the viewer's monospace font; `textLength` keeps the layout the same either way. The pixel
-wordmark needs no font at all.
+Nothing is loaded from outside the file. The canonical wordmark and README header are the
+owner's raster artwork and are not generated here. Sheet captions name JetBrains Mono and
+fall back to the viewer's monospace font.
 """
 
-from types import MappingProxyType
 from xml.sax.saxutils import escape
 
 from karusu.design.mascot import STATE_STYLES, MascotState, Pixels, compose
-from karusu.design.sprites import SPRITES
-from karusu.design.tokens import BRAND_FONT, COLORS, NAME, TAGLINE, contrast
+from karusu.design.sprites import SpriteSize
+from karusu.design.tokens import ART_COLORS, BRAND_FONT, COLORS, NAME, PIXEL_COLORS, contrast
 
-# Original 5 by 7 pixel letters, limited to those the name needs.
-PIXEL_LETTERS = MappingProxyType(
-    {
-        "K": ("x...x", "x..x.", "x.x..", "xx...", "x.x..", "x..x.", "x...x"),
-        "A": (".xxx.", "x...x", "x...x", "xxxxx", "x...x", "x...x", "x...x"),
-        "R": ("xxxx.", "x...x", "x...x", "xxxx.", "x.x..", "x..x.", "x...x"),
-        "U": ("x...x", "x...x", "x...x", "x...x", "x...x", "x...x", ".xxx."),
-        "S": (".xxxx", "x....", "x....", ".xxx.", "....x", "....x", "xxxx."),
-    }
-)
-WORDMARKS = ("pixel", "type")
 _FONT = ", ".join(f"'{name}'" if " " in name else name for name in BRAND_FONT)
 
 
 def _rect(x: int, y: int, width: int, height: int, token: str) -> str:
-    return f'<rect x="{x}" y="{y}" width="{width}" height="{height}" fill="{COLORS[token]}"/>'
+    return f'<rect x="{x}" y="{y}" width="{width}" height="{height}" fill="{PIXEL_COLORS[token]}"/>'
 
 
 def _pixels(pixels: Pixels, x: int, y: int, scale: int) -> str:
@@ -46,29 +34,9 @@ def _pixels(pixels: Pixels, x: int, y: int, scale: int) -> str:
     return f'<g shape-rendering="crispEdges">{"".join(rects)}</g>'
 
 
-def _word(x: int, y: int, scale: int, token: str = "text") -> str:
-    letters = [PIXEL_LETTERS[char] for char in NAME]
-    rows = tuple(
-        tuple(
-            token if mark == "x" else None for mark in ".".join(letter[row] for letter in letters)
-        )
-        for row in range(7)
-    )
-    return _pixels(rows, x, y, scale)
-
-
-def _text(
-    value: str,
-    x: int,
-    y: int,
-    size: int,
-    token: str,
-    *,
-    bold: bool = False,
-    tracking: int = 0,
-) -> str:
-    # Monospace glyphs advance 0.6 em.
-    length = len(value) * (size * 6 // 10 + tracking)
+def _text(value: str, x: int, y: int, size: int, token: str, *, bold: bool = False) -> str:
+    # Monospace glyphs advance 0.6 em; the fixed length keeps layout stable across fonts.
+    length = len(value) * (size * 6 // 10)
     weight = ' font-weight="700"' if bold else ""
     return (
         f'<text x="{x}" y="{y}" font-family="{_FONT}" font-size="{size}"{weight} '
@@ -92,83 +60,62 @@ def _document(width: int, height: int, title: str, body: list[str], *, backed: b
     )
 
 
-def mascot(candidate: str, state: MascotState) -> str:
-    """One state on a transparent background, badge included."""
-    pixels = compose(state, candidate=candidate)
+def mascot(state: MascotState, size: SpriteSize) -> str:
+    """One state on a transparent background, indicator included."""
+    pixels = compose(state, size=size)
     scale = 8
     return _document(
         len(pixels[0]) * scale,
         len(pixels) * scale,
-        f"{NAME} raven, {candidate}, {state}",
+        f"{NAME} raven, {size}, {state}",
         [_pixels(pixels, 0, 0, scale)],
         backed=False,
     )
 
 
-def mark(candidate: str) -> str:
-    """The raven alone on the brand background, for avatars and icons."""
-    pixels = compose(MascotState.IDLE, candidate=candidate, badge=False)
-    return _document(192, 192, f"{NAME} mark", [_pixels(pixels, 16, 16, 10)])
-
-
-def logo(candidate: str, wordmark: str) -> str:
-    pixels = compose(MascotState.IDLE, candidate=candidate, badge=False)
-    name = {
-        "pixel": _word(176, 45, 10),
-        "type": _text(NAME, 176, 112, 88, "text", bold=True, tracking=6),
-    }[wordmark]
-    return _document(552, 160, f"{NAME} logo", [_pixels(pixels, 16, 16, 8), name])
-
-
-def readme_header(candidate: str, wordmark: str) -> str:
-    pixels = compose(MascotState.IDLE, candidate=candidate, badge=False)
-    name = {
-        "pixel": _word(456, 72, 14),
-        "type": _text(NAME, 456, 168, 120, "text", bold=True, tracking=10),
-    }[wordmark]
-    return _document(
-        1280,
-        320,
-        f"{NAME}: {TAGLINE}",
-        [
-            _pixels(pixels, 168, 64, 12),
-            name,
-            _rect(456, 200, 64, 4, "accent"),
-            _text(TAGLINE, 456, 252, 28, "text-muted"),
-        ],
-    )
+def mark(size: SpriteSize) -> str:
+    """The raven alone, centered on a square of the brand background."""
+    pixels = compose(MascotState.IDLE, size=size, badge=False)
+    scale = 8
+    width, height = len(pixels[0]) * scale, len(pixels) * scale
+    side = max(width, height) + 4 * scale
+    art = _pixels(pixels, (side - width) // 2, (side - height) // 2, scale)
+    return _document(side, side, f"{NAME} mark, {size}", [art])
 
 
 def mascot_sheet() -> str:
-    """Every candidate in every state, at both sizes, for visual review."""
-    column, band = 216, 320
-    body = []
-    for index, sprite in enumerate(SPRITES.values()):
-        top = index * band
-        body.append(_text(sprite.title, 24, top + 36, 18, "text", bold=True))
+    """Every state at every size, for visual review."""
+    column, scale = 304, 8
+    body, top = [], 0
+    for size in SpriteSize:
+        rows = len(compose(MascotState.IDLE, size=size))
+        body.append(_text(str(size), 24, top + 32, 18, "text", bold=True))
         for position, state in enumerate(MascotState):
             x = 24 + position * column
             style = STATE_STYLES[state]
-            body.append(_rect(x - 8, top + 56, column - 16, 248, "surface"))
-            body.append(_pixels(compose(state, candidate=sprite.candidate), x + 6, top + 68, 8))
-            compact = compose(state, candidate=sprite.candidate, compact=True)
-            body.append(_pixels(compact, x + 36, top + 208, 8))
-            body.append(_text(f"{style.symbol} {state}", x + 6, top + 292, 14, style.color))
-    return _document(
-        24 + len(MascotState) * column, band * len(SPRITES), f"{NAME} mascot states", body
-    )
+            body.append(_rect(x - 8, top + 44, column - 16, rows * scale + 48, "surface"))
+            body.append(_pixels(compose(state, size=size), x + 4, top + 56, scale))
+            label = f"{style.symbol} {state}"
+            body.append(_text(label, x + 4, top + rows * scale + 80, 14, style.color))
+        top += rows * scale + 108
+    return _document(24 + len(MascotState) * column, top, f"{NAME} mascot states", body)
 
 
 def palette_sheet() -> str:
     body = [_text("Obsidian Rose", 24, 40, 20, "text", bold=True)]
-    for index, (token, value) in enumerate(COLORS.items()):
-        y = 60 + index * 48
-        ratio = contrast(value, COLORS["background"])
-        body += [
-            _rect(24, y, 96, 36, "border"),
-            _rect(26, y + 2, 92, 32, token),
-            _text(token, 144, y + 23, 16, "text"),
-            _text(value, 312, y + 23, 16, "text-muted"),
-            _text(f"{ratio:5.2f}:1 on background", 424, y + 23, 16, "text-muted"),
-        ]
-    return _document(680, 60 + len(COLORS) * 48 + 12, "Obsidian Rose palette", body)
+    y = 60
+    for title, palette in (("", COLORS), ("Raven artwork only", ART_COLORS)):
+        if title:
+            body.append(_text(title, 24, y + 28, 20, "text", bold=True))
+            y += 48
+        for token, value in palette.items():
+            ratio = contrast(value, COLORS["background"])
+            body += [
+                _rect(24, y, 96, 36, "border"),
+                _rect(26, y + 2, 92, 32, token),
+                _text(token, 144, y + 23, 16, "text"),
+                _text(value, 352, y + 23, 16, "text-muted"),
+                _text(f"{ratio:5.2f}:1 on background", 464, y + 23, 16, "text-muted"),
+            ]
+            y += 48
+    return _document(720, y + 12, "Obsidian Rose palette", body)

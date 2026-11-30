@@ -18,7 +18,15 @@ from conftest import (
 from textual.app import App, ComposeResult
 from textual.geometry import Region
 
-from karusu.design import COLORS, SPRITES, ColorDepth, MascotState, render_mascot
+from karusu.design import (
+    COLORS,
+    NAME,
+    PIXEL_COLORS,
+    ColorDepth,
+    MascotState,
+    SpriteSize,
+    render_mascot,
+)
 from karusu.dispatch import Dispatcher, StreamEvent, StreamEventKind
 from karusu.domain import (
     AgentSession,
@@ -34,7 +42,7 @@ from karusu.providers import ProviderEvent, ProviderEventKind, ProviderOutcome
 from karusu.providers.fake import FakeProvider
 from karusu.storage import WorkspaceStore
 from karusu.ui import OBSIDIAN_ROSE, THEME_NAME, MascotPresence, observe
-from karusu.ui.mascot import MascotView, to_content
+from karusu.ui.mascot import MascotView, to_content, wordmark
 from karusu.ui.preview import NOTICE, PreviewApp
 
 
@@ -295,9 +303,11 @@ def test_the_theme_is_dark_and_uses_only_palette_values() -> None:
 class OneMascot(App[None]):
     CSS = "MascotView { width: 100%; height: 100%; }"
 
-    def __init__(self, presence: MascotPresence | None = None) -> None:
+    def __init__(
+        self, presence: MascotPresence | None = None, largest: SpriteSize = SpriteSize.LARGE
+    ) -> None:
         super().__init__()
-        self.view = MascotView(presence)
+        self.view = MascotView(presence, largest=largest)
 
     def compose(self) -> ComposeResult:
         yield self.view
@@ -338,8 +348,14 @@ def test_the_widget_adapts_to_its_size() -> None:
 
     async def scenario() -> None:
         app = OneMascot(presence)
-        async with app.run_test(size=(40, 12)) as pilot:
-            for size, rows in (((40, 12), 9), ((18, 6), 5), ((12, 3), 1), ((40, 12), 9)):
+        async with app.run_test(size=(40, 14)) as pilot:
+            for size, rows in (
+                ((40, 14), 12),
+                ((30, 11), 9),
+                ((23, 6), 5),
+                ((12, 3), 1),
+                ((40, 14), 12),
+            ):
                 await pilot.resize_terminal(*size)
                 await pilot.pause()
                 expected = render_mascot(
@@ -348,6 +364,17 @@ def test_the_widget_adapts_to_its_size() -> None:
                 assert len(drawn(app.view)) == rows == len(expected)
                 assert all(len(line) <= size[0] for line in drawn(app.view))
                 assert drawn(app.view)[-1].startswith("? ")
+
+    bounded(scenario())
+
+
+@pytest.mark.usefixtures("truecolor")
+@pytest.mark.parametrize(("largest", "rows"), list(zip(SpriteSize, (12, 9, 5), strict=True)))
+def test_the_widget_respects_its_size_limit(largest: SpriteSize, rows: int) -> None:
+    async def scenario() -> None:
+        app = OneMascot(largest=largest)
+        async with app.run_test(size=(80, 30)):
+            assert len(drawn(app.view)) == rows
 
     bounded(scenario())
 
@@ -364,13 +391,21 @@ def test_the_widget_shows_what_it_is_given_in_palette_colors() -> None:
             assert "· Idle" not in on_screen(app.view)
             used = foregrounds(app.view)
             assert COLORS["error"] in used
-            assert used <= set(COLORS.values())
+            assert used <= set(PIXEL_COLORS.values())
+            assert PIXEL_COLORS["raven-steel"] in used
 
     bounded(scenario())
 
 
+def test_the_wordmark_has_rose_brackets_around_the_name() -> None:
+    content = wordmark()
+    assert content.plain == f"< {NAME} >"
+    colors = {content.plain[s.start : s.end]: s.style.foreground.hex for s in content.spans}
+    assert colors == {"<": COLORS["accent"], NAME: COLORS["text"], ">": COLORS["accent"]}
+
+
 def test_content_keeps_cells_and_colors() -> None:
-    lines = render_mascot(MascotState.IDLE, "Idle", width=22, height=9)
+    lines = render_mascot(MascotState.IDLE, "Idle", width=26, height=9)
     content = to_content(lines)
     assert content.plain.split("\n") == ["".join(cell.char for cell in line) for line in lines]
 
@@ -402,24 +437,18 @@ def test_the_widget_falls_back_to_a_silhouette(
 
 
 @pytest.mark.usefixtures("truecolor")
-@pytest.mark.parametrize("size", [(120, 40), (80, 24), (24, 20)])
+@pytest.mark.parametrize("size", [(120, 44), (80, 24), (30, 20)])
 def test_the_preview_is_honest_responsive_and_keyboard_driven(size: tuple[int, int]) -> None:
     async def scenario() -> None:
         app = PreviewApp()
         async with app.run_test(size=size) as pilot:
             assert app.theme == THEME_NAME
-            views = list(app.query(MascotView))
+            hero, *views = app.query(MascotView)
+            assert (hero.largest, len(drawn(hero)) > 1) == (SpriteSize.LARGE, True)
             assert [view.presence.state for view in views] == list(MascotState)
+            assert all(view.largest is SpriteSize.STANDARD for view in views)
             assert all(view.size.width <= size[0] and view.size.height == 9 for view in views)
             assert "Nothing is running" in NOTICE
-            first, second = list(SPRITES)
-            before = on_screen(views[0])
-            await pilot.press("c")
-            await pilot.pause()
-            assert {view.candidate for view in views} == {second}
-            assert on_screen(views[0]) != before
-            await pilot.press("c")
-            assert {view.candidate for view in views} == {first}
             await pilot.press("q")
         assert app.return_code == 0
 

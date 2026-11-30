@@ -20,6 +20,20 @@ COLORS = MappingProxyType(
     }
 )
 
+# Artwork only: the raven's plumage, taken from the branding package's candidate grid. Never
+# use these for text or interface elements. Its rose is the interface `accent`.
+ART_COLORS = MappingProxyType(
+    {
+        "raven-ink": "#151421",
+        "raven-plumage": "#282638",
+        "raven-feather": "#49445F",
+        "raven-steel": "#817B9D",
+        "raven-glint": "#B9B5CB",
+        "raven-rose-shadow": "#A52C70",
+    }
+)
+PIXEL_COLORS = MappingProxyType({**COLORS, **ART_COLORS})  # Everything a pixel may name.
+
 SURFACES = ("background", "surface", "elevated")
 MIN_TEXT_CONTRAST = 4.5
 
