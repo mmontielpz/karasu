@@ -501,7 +501,7 @@ def test_unsupported_schema_versions_are_refused(
     store_path: Path, workspace: Workspace, version: int
 ) -> None:
     WorkspaceStore.create(store_path, workspace).close()
-    assert get_version(store_path) == len(schema.MIGRATIONS) == 2
+    assert get_version(store_path) == len(schema.MIGRATIONS) == 3
     set_version(store_path, version)
     with pytest.raises(SchemaVersionError):
         WorkspaceStore.open(store_path)
@@ -517,7 +517,7 @@ def test_older_stores_are_migrated(
     with WorkspaceStore.open(store_path) as store:
         assert store.workspace == workspace
         store._db.execute("SELECT * FROM added")
-    assert get_version(store_path) == 3
+    assert get_version(store_path) == 4
 
 
 def test_failed_migration_changes_nothing(
@@ -529,7 +529,7 @@ def test_failed_migration_changes_nothing(
     with pytest.raises(InvalidStoreError):
         WorkspaceStore.open(store_path)
     monkeypatch.undo()
-    assert get_version(store_path) == 2
+    assert get_version(store_path) == 3
     with WorkspaceStore.open(store_path) as store:
         assert not store._db.execute("SELECT 1 FROM sqlite_master WHERE name = 'added'").fetchone()
 

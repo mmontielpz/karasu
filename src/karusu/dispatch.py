@@ -41,6 +41,7 @@ from karusu.providers import (
     ProviderOutcome,
     ProviderStatus,
     RunRequest,
+    StopUnconfirmed,
 )
 from karusu.storage import ConflictError, WorkspaceStore, document_is_current
 
@@ -226,7 +227,13 @@ class Dispatcher:
                 briefs=briefs,
                 continue_from=continue_from,
             )
-            run = self._store.begin_run(session_id, provider_id, actor, context_bytes=size)
+            run = self._store.begin_run(
+                session_id,
+                provider_id,
+                actor,
+                context_bytes=size,
+                continuation=continue_session,
+            )
         return await self._drive(provider, request, run, on_event, cancel)
 
     async def _status(self, provider: Provider) -> ProviderStatus:
@@ -444,8 +451,8 @@ class Dispatcher:
             done, _ = await asyncio.wait({pending}, timeout=self._grace)
             if not done:
                 return False
-            if not pending.cancelled():
-                pending.exception()  # Mark as seen.
+            if not pending.cancelled() and isinstance(pending.exception(), StopUnconfirmed):
+                return False
         if stream is None:
             return True
         close = getattr(stream, "aclose", None)

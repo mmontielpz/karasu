@@ -12,6 +12,7 @@ from karusu.providers.contract import (
     ProviderOutcome,
     ProviderStatus,
     RunRequest,
+    StopUnconfirmed,
 )
 
 __all__ = [
@@ -26,4 +27,5 @@ __all__ = [
     "ProviderOutcome",
     "ProviderStatus",
     "RunRequest",
+    "StopUnconfirmed",
 ]

@@ -132,4 +132,7 @@ _V2 = (
         BEGIN SELECT RAISE(ABORT, 'runs is append-only'); END""",
 )
 
-MIGRATIONS: tuple[tuple[str, ...], ...] = (_V1, _V2)
+# Existing runs default to counting against the attempt budget.
+_V3 = ("ALTER TABLE runs ADD COLUMN follow_up INTEGER NOT NULL DEFAULT 0",)
+
+MIGRATIONS: tuple[tuple[str, ...], ...] = (_V1, _V2, _V3)

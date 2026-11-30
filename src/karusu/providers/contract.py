@@ -142,6 +142,13 @@ class ProviderError(Exception):
         self.code = code
 
 
+class StopUnconfirmed(ProviderError):
+    """The adapter could not confirm that all work it started has ended."""
+
+    def __init__(self, message: str = "") -> None:
+        super().__init__(ErrorCode.PROVIDER_FAILURE, message)
+
+
 class Provider(Protocol):
     provider_id: str
 

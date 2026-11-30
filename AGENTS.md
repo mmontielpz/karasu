@@ -58,7 +58,8 @@ blocked action is never bypassed.
 - Respect the module boundaries in [ARCHITECTURE.md](docs/architecture/ARCHITECTURE.md).
 - Create a module when a mission needs it, not in anticipation.
 - Behavior changes ship with tests. Tests are bounded: no network, no live provider calls,
-  explicit timeouts on subprocesses.
+  explicit timeouts on subprocesses. Never execute a vendor CLI from a test.
+- Live provider dispatch stays disabled until a mission explicitly authorizes it.
 - Never edit a released schema migration; append a new one.
 - Keep one source of truth per concern. Git is authoritative for repository state.
 - Never commit credentials, local state or private paths.

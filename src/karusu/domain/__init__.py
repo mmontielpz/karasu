@@ -46,7 +46,14 @@ from karusu.domain.planning import (
     RecordStatus,
     Requirement,
 )
-from karusu.domain.run import AttemptLimitError, ErrorCode, ProviderRun, RunStatus, Usage
+from karusu.domain.run import (
+    MAX_RUNS_PER_REVISION,
+    AttemptLimitError,
+    ErrorCode,
+    ProviderRun,
+    RunStatus,
+    Usage,
+)
 from karusu.domain.session import AgentSession, ProviderRef, SessionKind, SessionStatus
 from karusu.domain.workspace import RepositoryContext, Workspace
 
@@ -61,6 +68,7 @@ __all__ = [
     "MAX_BRIEF_CHARS",
     "MAX_DOCUMENT_BYTES",
     "MAX_MESSAGE_CHARS",
+    "MAX_RUNS_PER_REVISION",
     "MISSION_TRANSITIONS",
     "RECORD_TRANSITIONS",
     "RETIRED_STATUSES",

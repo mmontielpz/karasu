@@ -18,16 +18,21 @@ from karusu.domain import (
     CONTEXT_BYTES_CEILING,
     CONTEXT_ITEMS_CEILING,
     DEFAULT_MAX_ATTEMPTS,
+    MAX_RUNS_PER_REVISION,
     AgentSession,
+    AttemptLimitError,
     AuthorizationError,
     ContextLimits,
+    ErrorCode,
     Mission,
     MissionStatus,
     Permission,
     RecordStatus,
     Requirement,
+    RunStatus,
     SessionKind,
     SessionStatus,
+    TransitionError,
     ValidationError,
     Workspace,
 )
@@ -247,3 +252,108 @@ def test_a_version_1_store_migrates_and_grants_nothing(
         assert mission.scope.permissions == ()
         assert mission.scope.max_attempts == DEFAULT_MAX_ATTEMPTS
         assert store.list_runs() == ()
+
+
+# Continuation versus retry accounting
+
+
+def attempt(
+    store: WorkspaceStore, session: AgentSession, status: RunStatus, *, continuation: bool = False
+) -> None:
+    run = store.begin_run(session.id, "fake", AGENT, continuation=continuation)
+    store.finish_run(
+        run.id,
+        status,
+        error=ErrorCode.PROVIDER_FAILURE if status is RunStatus.FAILED else None,
+        external_session_id=f"ext-{session.id}",
+    )
+
+
+def budgeted(store: WorkspaceStore, max_attempts: int) -> tuple[str, AgentSession]:
+    scope = make_scope(max_attempts=max_attempts)
+    mission = Mission(workspace_id=store.workspace.id, title="Task", scope=scope)
+    store.add_mission(mission, AGENT)
+    store.submit_mission(mission.id, AGENT)
+    store.authorize_mission(mission.id, HUMAN, scope_revision=1, reference="brief")
+    session = AgentSession(
+        workspace_id=store.workspace.id, kind=SessionKind.EXECUTION, mission_id=mission.id
+    )
+    store.add_session(session)
+    return mission.id, session
+
+
+def test_completed_follow_ups_do_not_spend_attempts(store: WorkspaceStore) -> None:
+    mission_id, session = budgeted(store, 1)
+    attempt(store, session, RunStatus.COMPLETED)
+    for _ in range(3):
+        attempt(store, session, RunStatus.COMPLETED, continuation=True)
+    assert store.count_attempts(mission_id, 1) == 1
+    assert [run.follow_up for run in store.list_runs()] == [False, True, True, True]
+    with pytest.raises(AttemptLimitError):
+        attempt(store, session, RunStatus.COMPLETED)  # A fresh start is a new attempt.
+
+
+@pytest.mark.parametrize(
+    "ending", [RunStatus.FAILED, RunStatus.CANCELLED, RunStatus.TIMED_OUT, RunStatus.INTERRUPTED]
+)
+def test_unsuccessful_follow_ups_spend_attempts(store: WorkspaceStore, ending: RunStatus) -> None:
+    mission_id, session = budgeted(store, 2)
+    attempt(store, session, RunStatus.COMPLETED)
+    attempt(store, session, ending, continuation=True)
+    assert store.count_attempts(mission_id, 1) == 2
+    with pytest.raises(AttemptLimitError):
+        attempt(store, session, RunStatus.COMPLETED, continuation=True)
+
+
+def test_continuing_after_a_failure_is_a_retry_even_if_it_succeeds(
+    store: WorkspaceStore,
+) -> None:
+    mission_id, session = budgeted(store, 2)
+    attempt(store, session, RunStatus.FAILED)
+    attempt(store, session, RunStatus.COMPLETED, continuation=True)
+    assert store.count_attempts(mission_id, 1) == 2
+    assert [run.follow_up for run in store.list_runs()] == [False, False]
+    attempt(store, session, RunStatus.COMPLETED, continuation=True)  # Ordinary again.
+    assert store.count_attempts(mission_id, 1) == 2
+
+
+def test_continuation_needs_something_to_continue(store: WorkspaceStore) -> None:
+    _, session = budgeted(store, 3)
+    with pytest.raises(TransitionError, match="continue"):
+        store.begin_run(session.id, "fake", AGENT, continuation=True)
+    assert store.list_runs() == ()
+
+
+def test_total_runs_stay_bounded(store: WorkspaceStore, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert MAX_RUNS_PER_REVISION == 20
+    monkeypatch.setattr("karusu.storage.runs.MAX_RUNS_PER_REVISION", 3)
+    _, session = budgeted(store, 1)
+    attempt(store, session, RunStatus.COMPLETED)
+    attempt(store, session, RunStatus.COMPLETED, continuation=True)
+    attempt(store, session, RunStatus.COMPLETED, continuation=True)
+    with pytest.raises(AttemptLimitError, match="at most 3"):
+        attempt(store, session, RunStatus.COMPLETED, continuation=True)
+
+
+def test_version_2_runs_migrate_and_still_count(
+    store_path: Path, workspace: Workspace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with monkeypatch.context() as patch:
+        patch.setattr(schema, "MIGRATIONS", schema.MIGRATIONS[:2])
+        WorkspaceStore.create(store_path, workspace).close()
+    session_id, run_id = "ses_" + "a" * 32, "run_" + "a" * 32
+    moment = "2026-01-01T00:00:00+00:00"
+    connection = sqlite3.connect(store_path)
+    with connection:
+        connection.execute(
+            "INSERT INTO sessions VALUES (?, 'planning', NULL, NULL, 'open', ?, NULL)",
+            (session_id, moment),
+        )
+        connection.execute(
+            """INSERT INTO runs (id, session_id, provider, status, started_at, finished_at)
+                VALUES (?, ?, 'fake', 'completed', ?, ?)""",
+            (run_id, session_id, moment, moment),
+        )
+    connection.close()
+    with WorkspaceStore.open(store_path) as store:
+        assert [(run.id, run.follow_up) for run in store.list_runs()] == [(run_id, False)]

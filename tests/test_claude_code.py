@@ -1,0 +1,727 @@
+"""The Claude Code adapter against a synthetic local double. No vendor CLI is ever executed."""
+
+import asyncio
+import json
+import os
+from collections.abc import Coroutine, Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+from cli_double import (
+    OTHER_SESSION,
+    SESSION,
+    SUCCESS,
+    SYNTHETIC_FLAGS,
+    CliDouble,
+    alive,
+    assistant,
+    init,
+    result,
+    synthetic_help,
+    text,
+    tool,
+)
+from conftest import AGENT, HUMAN, authorized_mission, planning_session
+
+from karusu.dispatch import Dispatcher, RunResult, StreamEvent, StreamEventKind
+from karusu.domain import (
+    AgentSession,
+    ErrorCode,
+    EventKind,
+    Permission,
+    RunStatus,
+    SessionKind,
+    TransitionError,
+    Usage,
+)
+from karusu.providers import (
+    AuthState,
+    Availability,
+    Capability,
+    ProviderError,
+    ProviderStatus,
+    RunRequest,
+    StopUnconfirmed,
+)
+from karusu.providers.claude_code import ClaudeCodeProvider, build_arguments
+from karusu.providers.claude_code import adapter as adapter_module
+from karusu.providers.contract import ProviderOutcome
+from karusu.providers.process import ProcessTree
+from karusu.storage import WorkspaceStore
+
+
+@pytest.fixture(autouse=True)
+def only_doubles_may_be_executed(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Fail any test that would start a program from outside its temporary directory."""
+    original = asyncio.create_subprocess_exec
+
+    async def guarded(program: str, *args: str, **kwargs: Any) -> Any:
+        assert Path(program).is_relative_to(tmp_path), f"refusing to execute {program}"
+        return await original(program, *args, **kwargs)
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", guarded)
+
+
+@pytest.fixture
+def cli(tmp_path: Path) -> Iterator[CliDouble]:
+    double = CliDouble(tmp_path / "bin")
+    yield double
+    double.kill_leftovers()
+
+
+@pytest.fixture
+def workdir(tmp_path: Path) -> Path:
+    """A workspace that does not contain the double."""
+    path = tmp_path / "workdir"
+    path.mkdir()
+    return path
+
+
+HOSTILE_ENVIRONMENT = {
+    "PATH": "/usr/bin:/bin",
+    "HOME": "/home/synthetic",
+    "LANG": "C.UTF-8",
+    "ANTHROPIC_API_KEY": "synthetic",
+    "ANTHROPIC_AUTH_TOKEN": "synthetic",
+    "ANTHROPIC_BASE_URL": "http://synthetic.invalid",
+    "CLAUDE_CODE_OAUTH_TOKEN": "synthetic",
+    "CLAUDE_CODE_USE_BEDROCK": "1",
+    "CLAUDECODE": "1",
+    "AWS_SECRET_ACCESS_KEY": "synthetic",
+    "GH_TOKEN": "synthetic",
+    "HTTPS_PROXY": "http://synthetic.invalid",
+    "NODE_OPTIONS": "--require=/synthetic.js",
+    "LD_PRELOAD_SYNTHETIC": "1",
+}
+
+
+def provider(cli: CliDouble, **options: Any) -> ClaudeCodeProvider:
+    values: dict = {
+        "environ": HOSTILE_ENVIRONMENT,
+        "managed_paths": (),
+        "exit_grace": 0.3,
+        "term_grace": 0.2,
+        "kill_grace": 1.0,
+    }
+    return ClaudeCodeProvider(str(cli.path), **values | options)
+
+
+def bounded(coroutine: Coroutine) -> Any:
+    return asyncio.run(asyncio.wait_for(coroutine, 20))
+
+
+def status_of(adapter: ClaudeCodeProvider) -> ProviderStatus:
+    return bounded(adapter.status())
+
+
+def plan(
+    store: WorkspaceStore,
+    adapter: ClaudeCodeProvider,
+    session: AgentSession | None = None,
+    instruction: str = "Plan a parser",
+    **options: Any,
+) -> RunResult:
+    session = session or planning_session(store)
+    runner = Dispatcher(store, [adapter], poll_seconds=0.01)
+    return bounded(runner.plan(session.id, "claude-code", instruction, actor=HUMAN, **options))
+
+
+def request(workspace_root: Path, **changes: Any) -> RunRequest:
+    values: dict = {
+        "kind": SessionKind.PLANNING,
+        "workspace_root": str(workspace_root),
+        "instruction": "Plan",
+        "timeout_seconds": 5,
+    }
+    return RunRequest(**values | changes)
+
+
+async def drain(adapter: ClaudeCodeProvider, run_request: RunRequest) -> list:
+    return [item async for item in adapter.run(run_request)]
+
+
+# Discovery, versions and authentication
+
+
+def test_status_reports_read_only_planning_without_identity(cli: CliDouble) -> None:
+    status = status_of(provider(cli))
+    assert status.availability is Availability.AVAILABLE
+    assert status.auth is AuthState.AUTHENTICATED
+    assert status.capabilities == {
+        Capability.PLANNING,
+        Capability.PERMISSION_CONTROL,
+        Capability.SESSION_CONTINUATION,
+        Capability.USAGE_REPORTING,
+    }
+    assert status.permissions == frozenset()
+    assert "person@example.invalid" not in repr(status)
+    assert [call["call"] for call in cli.calls] == ["version", "help", "auth"]
+
+
+@pytest.mark.parametrize(
+    ("report", "expected"),
+    [
+        ('{"loggedIn": false}', AuthState.UNAUTHENTICATED),
+        ('{"loggedIn": "yes"}', AuthState.UNKNOWN),
+        ("{}", AuthState.UNKNOWN),
+        ("[1]", AuthState.UNKNOWN),
+        ("not json", AuthState.UNKNOWN),
+    ],
+)
+def test_authentication_is_only_what_the_cli_states(
+    cli: CliDouble, report: str, expected: AuthState
+) -> None:
+    cli.configure(auth=report)
+    assert status_of(provider(cli)).auth is expected
+
+
+@pytest.mark.parametrize(
+    ("changes", "detail"),
+    [
+        ({"version": "2.1.333 (Claude Code)"}, "not verified"),
+        ({"version": "2.0.0 (Claude Code)"}, "not verified"),
+        ({"version": "2.1.332 (Something Else)"}, "unrecognised"),
+        ({"version": ""}, "unrecognised"),
+        ({"help": synthetic_help().replace('"dontAsk"', "")}, "lacks required options"),
+        ({"help": synthetic_help().replace('"none"', "")}, "lacks required options"),
+        ({"help": synthetic_help().replace("--tools ", "--tools-extra ")}, "--tools"),
+    ],
+)
+def test_unsupported_cli_is_unavailable(cli: CliDouble, changes: dict, detail: str) -> None:
+    cli.configure(**changes)
+    status = status_of(provider(cli))
+    assert status.availability is Availability.UNAVAILABLE
+    assert detail in status.detail and not status.capabilities
+
+
+@pytest.mark.parametrize("flag", SYNTHETIC_FLAGS)
+def test_every_flag_used_must_be_supported(cli: CliDouble, flag: str, workdir: Path) -> None:
+    cli.configure(help=synthetic_help(without=flag))
+    with pytest.raises(ProviderError, match="lacks required options") as error:
+        bounded(drain(provider(cli), request(workdir)))
+    assert error.value.code is ErrorCode.UNSUPPORTED_CAPABILITY
+    assert cli.runs == []
+
+
+def test_version_is_checked_again_at_launch(store: WorkspaceStore, cli: CliDouble) -> None:
+    adapter = provider(cli)
+
+    class Upgraded(ClaudeCodeProvider):
+        async def status(self) -> ProviderStatus:
+            status = await adapter.status()
+            cli.configure(version="9.9.9 (Claude Code)")
+            return status
+
+    changed = Upgraded(str(cli.path), environ=HOSTILE_ENVIRONMENT, managed_paths=())
+    outcome = plan(store, changed)
+    assert outcome.error is ErrorCode.UNSUPPORTED_CAPABILITY and cli.runs == []
+
+
+def test_managed_policy_is_refused(cli: CliDouble, tmp_path: Path, workdir: Path) -> None:
+    managed = tmp_path / "managed-settings.json"
+    managed.write_text("{}", encoding="utf-8")
+    adapter = provider(cli, managed_paths=(str(managed),))
+    assert "managed policy" in status_of(adapter).detail
+    with pytest.raises(ProviderError, match="managed policy"):
+        bounded(drain(adapter, request(workdir)))
+    assert cli.runs == []
+
+
+@pytest.mark.parametrize("executable", ["/nonexistent/claude", "claude", "bin/claude"])
+def test_missing_or_relative_executables_are_unavailable(executable: str) -> None:
+    status = status_of(ClaudeCodeProvider(executable, environ={}))
+    assert status.availability is Availability.UNAVAILABLE
+
+
+def test_discovery_uses_the_given_path_only(cli: CliDouble) -> None:
+    found = ClaudeCodeProvider(environ={"PATH": str(cli.path.parent)}, managed_paths=())
+    assert status_of(found).availability is Availability.AVAILABLE
+    absent = ClaudeCodeProvider(environ={"PATH": ""}, managed_paths=())
+    assert "not found" in status_of(absent).detail
+
+
+def test_a_silent_cli_is_unavailable(cli: CliDouble) -> None:
+    cli.configure(probe_hang=True)
+    status = status_of(provider(cli, probe_timeout=0.3))
+    assert status.availability is Availability.UNAVAILABLE
+    assert "did not answer" in status.detail
+
+
+# No unauthorized live invocation
+
+
+def test_live_dispatch_is_disabled_for_anything_but_a_double(
+    store: WorkspaceStore, tmp_path: Path, workdir: Path
+) -> None:
+    assert adapter_module.LIVE_DISPATCH_QUALIFIED is False
+    real_like = CliDouble(tmp_path / "real", offline=False)
+    adapter = provider(real_like)
+    status = status_of(adapter)
+    assert status.availability is Availability.UNAVAILABLE
+    assert status.auth is AuthState.AUTHENTICATED and not status.capabilities
+    assert "live dispatch is disabled" in status.detail
+    with pytest.raises(ProviderError):
+        plan(store, adapter)
+    with pytest.raises(ProviderError, match="disabled"):
+        bounded(drain(adapter, request(workdir)))
+    assert real_like.runs == [] and store.list_runs() == ()
+
+
+def test_executables_inside_the_workspace_are_refused(tmp_path: Path) -> None:
+    planted = CliDouble(tmp_path / "workspace" / "bin")
+    with pytest.raises(ProviderError, match="workspace"):
+        bounded(drain(provider(planted), request(tmp_path / "workspace")))
+    assert planted.calls == []
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"kind": SessionKind.EXECUTION},
+        {"permissions": frozenset({Permission.WRITE_FILES})},
+        {"permissions": frozenset({Permission.RUN_COMMANDS})},
+    ],
+)
+def test_nothing_but_read_only_planning_is_launched(
+    cli: CliDouble, tmp_path: Path, changes: dict, workdir: Path
+) -> None:
+    with pytest.raises(ProviderError) as error:
+        bounded(drain(provider(cli), request(workdir, **changes)))
+    assert error.value.code is ErrorCode.UNSUPPORTED_CAPABILITY
+    assert cli.calls == []
+
+
+def test_execution_missions_are_refused_by_dispatch(store: WorkspaceStore, cli: CliDouble) -> None:
+    mission = authorized_mission(store)
+    session = AgentSession(
+        workspace_id=store.workspace.id, kind=SessionKind.EXECUTION, mission_id=mission.id
+    )
+    store.add_session(session)
+    with pytest.raises(ProviderError) as error:
+        bounded(Dispatcher(store, [provider(cli)]).execute(session.id, "claude-code", actor=AGENT))
+    assert error.value.code is ErrorCode.UNSUPPORTED_CAPABILITY
+    assert cli.runs == []
+
+
+# Invocation
+
+
+def test_exact_read_only_invocation(store: WorkspaceStore, cli: CliDouble) -> None:
+    hostile = '--dangerously-skip-permissions; $(touch pwned) `id` "quoted"'
+    plan(store, provider(cli), instruction=hostile)
+    (run,) = cli.runs
+    settings = {
+        "disableAllHooks": True,
+        "permissions": {
+            "blockReadsOutsideWorkingDirectories": True,
+            "deny": ["Read(**/.env)", "Read(**/.env.*)", "Read(**/*.pem)", "Read(**/*.key)"],
+        },
+    }
+    assert run["argv"] == [
+        "--print",
+        "--verbose",
+        "--restricted",
+        "--safe-mode",
+        "--strict-mcp-config",
+        "--disable-slash-commands",
+        "--no-chrome",
+        "--output-format",
+        "stream-json",
+        "--permission-mode",
+        "dontAsk",
+        "--permission-prompts",
+        "none",
+        "--tools",
+        "Read,Grep,Glob",
+        "--disallowedTools",
+        "Bash,Edit,Write,NotebookEdit,Agent,WebFetch,WebSearch,mcp__*",
+        "--settings",
+        json.dumps(settings, separators=(",", ":")),
+    ]
+    assert run["stdin"] == hostile  # Data on stdin, never an argument or a shell string.
+    assert run["cwd"] == store.workspace.repository.root
+    assert not (Path(run["cwd"]) / "pwned").exists()
+
+
+def test_no_argument_widens_permissions() -> None:
+    joined = " ".join(build_arguments(SESSION))
+    for forbidden in ("dangerously", "bypass", "acceptEdits", "--allowedTools", "--add-dir"):
+        assert forbidden not in joined
+
+
+def test_environment_is_an_allowlist(store: WorkspaceStore, cli: CliDouble) -> None:
+    plan(store, provider(cli))
+    environment = cli.runs[0]["env"]
+    for name in HOSTILE_ENVIRONMENT.keys() - {"PATH", "HOME", "LANG"}:
+        assert name not in environment
+    assert environment["HOME"] == "/home/synthetic"
+    assert environment["CLAUDE_CODE_RESTRICTED"] == "1"
+    assert environment["DISABLE_UPDATES"] == "1"
+    allowed = set(adapter_module.ENVIRONMENT_ALLOWLIST) | set(adapter_module.FORCED_ENVIRONMENT)
+    assert set(environment) <= allowed
+
+
+# Streaming, results and continuation
+
+
+def test_successful_stream(store: WorkspaceStore, cli: CliDouble) -> None:
+    session = planning_session(store)
+    seen: list[StreamEvent] = []
+    outcome = plan(store, provider(cli), session, on_event=seen.append)
+    assert [(event.kind, event.name, event.text) for event in seen] == [
+        (StreamEventKind.STARTED, "", ""),
+        (StreamEventKind.TEXT, "", "Here is a plan."),
+        (StreamEventKind.TOOL_USE, "Read", ""),
+        (StreamEventKind.FINISHED, "", ""),
+    ]
+    assert (outcome.status, outcome.text) == (RunStatus.COMPLETED, "Final plan")
+    assert outcome.run.external_session_id == SESSION
+    assert outcome.run.usage == Usage(
+        input_tokens=100, output_tokens=20, cost_usd=0.25, duration_ms=1200
+    )
+    assert "secret-input" not in str(store.list_events()) + str(seen)
+
+
+@pytest.mark.parametrize(
+    ("changes", "expected"),
+    [
+        ({"usage": None, "total_cost_usd": None, "duration_ms": None}, None),
+        ({"usage": {}, "total_cost_usd": -1, "duration_ms": 5}, Usage(duration_ms=5)),
+        (
+            {"usage": {"input_tokens": "9", "output_tokens": 2}, "total_cost_usd": True},
+            Usage(output_tokens=2, duration_ms=1200),
+        ),
+    ],
+)
+def test_usage_is_only_what_was_supplied(
+    store: WorkspaceStore, cli: CliDouble, changes: dict, expected: Usage | None
+) -> None:
+    cli.configure(stream=(init(), result(**changes)))
+    assert plan(store, provider(cli)).run.usage == expected
+
+
+def test_explicit_continuation_resumes_and_omits_cumulative_cost(
+    store: WorkspaceStore, cli: CliDouble
+) -> None:
+    session = planning_session(store)
+    plan(store, provider(cli), session)
+    plan(store, provider(cli), session)
+    resumed = plan(store, provider(cli), session, continue_session=True)
+    first, second, third = (run["argv"] for run in cli.runs)
+    assert "--resume" not in first and "--resume" not in second
+    assert third[-2:] == ["--resume", SESSION]
+    assert "--fork-session" not in third and "--continue" not in third
+    assert resumed.status is RunStatus.COMPLETED and resumed.run.follow_up
+    assert resumed.run.usage == Usage(input_tokens=100, output_tokens=20, duration_ms=1200)
+
+
+def test_resuming_a_different_session_fails(store: WorkspaceStore, cli: CliDouble) -> None:
+    session = planning_session(store)
+    plan(store, provider(cli), session)
+    cli.configure(stream=(init(OTHER_SESSION), result(OTHER_SESSION)))
+    outcome = plan(store, provider(cli), session, continue_session=True)
+    assert outcome.error is ErrorCode.PROTOCOL_ERROR and outcome.text == ""
+
+
+@pytest.mark.parametrize("identifier", ["--dangerously-skip-permissions", "abc", "", "../x"])
+def test_only_well_formed_identifiers_are_resumed(
+    cli: CliDouble, tmp_path: Path, identifier: str, workdir: Path
+) -> None:
+    with pytest.raises(ProviderError) as error:
+        bounded(drain(provider(cli), request(workdir, continue_from=identifier)))
+    assert error.value.code is ErrorCode.CONTINUATION_UNAVAILABLE
+    assert cli.calls == []
+
+
+def test_permission_denials_are_reported_once_each(store: WorkspaceStore, cli: CliDouble) -> None:
+    announced = {
+        "type": "system",
+        "subtype": "permission_denied",
+        "tool_name": "Read",
+        "tool_use_id": "t1",
+        "message": "denied",
+    }
+    denials = [
+        {"tool_name": "Read", "tool_use_id": "t1", "tool_input": {}},
+        {"tool_name": "Grep", "tool_use_id": "t2", "tool_input": {}},
+        {"tool_name": "bad name!", "tool_use_id": "t3", "tool_input": {}},
+    ]
+    cli.configure(stream=(init(), announced, result(permission_denials=denials)))
+    outcome = plan(store, provider(cli))
+    assert outcome.status is RunStatus.COMPLETED
+    assert outcome.denied_tools == ("Read", "Grep", "unknown")
+
+
+def test_unknown_message_types_are_ignored(store: WorkspaceStore, cli: CliDouble) -> None:
+    extras = (
+        "",
+        {"type": "rate_limit_event"},
+        {"type": "stream_event", "event": {}},
+        {"type": "something_new", "payload": 1},
+        {"type": "system", "subtype": "api_retry"},
+        assistant({"type": "thinking", "thinking": "hidden"}),
+    )
+    cli.configure(stream=(init(), *extras, result()))
+    seen: list[StreamEvent] = []
+    outcome = plan(store, provider(cli), on_event=seen.append)
+    assert outcome.status is RunStatus.COMPLETED and len(seen) == 2
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "not json",
+        '{"type": "assistant"',
+        "[1, 2]",
+        '{"no": "type"}',
+        '{"type": 7}',
+        "[" * 100_000,
+        init(),  # A second initialization.
+        init(session_id="not-a-uuid"),
+        {"type": "assistant", "message": "text"},
+        assistant({"text": "untyped"}),
+        assistant({"type": "text"}),
+        {"type": "result", "subtype": "success"},
+        result(result=None),
+        result(OTHER_SESSION),
+        result(permission_denials="none"),
+    ],
+)
+def test_malformed_output_fails_closed(
+    store: WorkspaceStore, cli: CliDouble, line: str | dict
+) -> None:
+    cli.configure(stream=(init(), line, result()))
+    outcome = plan(store, provider(cli))
+    assert (outcome.status, outcome.error) == (RunStatus.FAILED, ErrorCode.PROTOCOL_ERROR)
+    assert outcome.text == "" and outcome.provider_stopped
+
+
+def test_overlong_lines_are_rejected(
+    store: WorkspaceStore, cli: CliDouble, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(adapter_module, "MAX_LINE_BYTES", 2000)
+    cli.configure(stream=(init(), assistant(text("x" * 20_000)), result()))
+    assert plan(store, provider(cli)).error is ErrorCode.PROTOCOL_ERROR
+
+
+def test_oversized_streams_are_rejected(
+    store: WorkspaceStore, cli: CliDouble, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(adapter_module, "MAX_STREAM_BYTES", 1000)
+    cli.configure(stream=(init(), *[assistant(text("x" * 100))] * 20, result()))
+    assert plan(store, provider(cli)).error is ErrorCode.PROTOCOL_ERROR
+
+
+@pytest.mark.parametrize(
+    ("stream", "exit_code", "error"),
+    [
+        ((), 0, ErrorCode.PROTOCOL_ERROR),
+        ((init(), assistant(text())), 0, ErrorCode.PROTOCOL_ERROR),
+        ((init(), assistant(text())), 3, ErrorCode.PROVIDER_FAILURE),
+        ((), 1, ErrorCode.PROVIDER_FAILURE),
+        (SUCCESS, 2, ErrorCode.PROVIDER_FAILURE),  # A result, then a bad exit.
+    ],
+)
+def test_incomplete_runs_never_succeed(
+    store: WorkspaceStore, cli: CliDouble, stream: tuple, exit_code: int, error: ErrorCode
+) -> None:
+    cli.configure(stream=stream, exit=exit_code)
+    outcome = plan(store, provider(cli))
+    assert (outcome.status, outcome.error, outcome.text) == (RunStatus.FAILED, error, "")
+
+
+FAILED = {"subtype": "error_during_execution", "is_error": True}
+
+
+@pytest.mark.parametrize(
+    ("stream", "error"),
+    [
+        ((init(), result(**FAILED)), ErrorCode.PROVIDER_FAILURE),
+        ((init(), result(is_error=True)), ErrorCode.PROVIDER_FAILURE),
+        ((init(), result(subtype="error_max_turns")), ErrorCode.PROVIDER_FAILURE),
+        ((init(), result(is_error=True, api_error_status=401)), ErrorCode.UNAUTHENTICATED),
+        ((init(), result(is_error=True, api_error_status=429)), ErrorCode.RATE_LIMITED),
+        (
+            (init(), assistant(error="authentication_failed"), result(**FAILED)),
+            ErrorCode.UNAUTHENTICATED,
+        ),
+        ((init(), assistant(error="overloaded"), result(**FAILED)), ErrorCode.RATE_LIMITED),
+        ((result(**FAILED),), ErrorCode.PROVIDER_FAILURE),  # Failed before initializing.
+    ],
+)
+def test_provider_errors_are_normalized(
+    store: WorkspaceStore, cli: CliDouble, stream: tuple, error: ErrorCode
+) -> None:
+    cli.configure(stream=stream, exit=1)
+    outcome = plan(store, provider(cli))
+    assert (outcome.status, outcome.error) == (RunStatus.FAILED, error)
+
+
+# Policy attestation: no silent fallback to broader permissions
+
+
+@pytest.mark.parametrize(
+    "stream",
+    [
+        (init(tools=["Read", "Bash"]),),
+        (init(tools=["Read", "Edit"]),),
+        (init(tools=["Agent"]),),
+        (init(tools=None),),
+        (init(mcp_servers=[{"name": "x", "status": "connected"}]),),
+        (init(mcp_servers=None),),
+        (init(plugins=[{"name": "x", "path": "/x"}]),),
+        (init(permissionMode="default"),),
+        (init(permissionMode="bypassPermissions"),),
+        (init(permissionMode=None),),
+        (assistant(text()),),
+        (result(),),
+        (init(), assistant(tool("Bash"))),
+        (init(), assistant(tool("Write"))),
+        (init(), assistant(tool("Read", kind="server_tool_use"))),
+        (init(), assistant(tool("Read", kind="mcp_tool_use"))),
+        (init(), assistant(text(), parent_tool_use_id="t9")),
+    ],
+)
+def test_anything_beyond_read_only_stops_the_run(
+    store: WorkspaceStore, cli: CliDouble, stream: tuple
+) -> None:
+    cli.configure(stream=stream, hang=True, children=["group"])
+    outcome = plan(store, provider(cli), timeout_seconds=10)
+    assert (outcome.status, outcome.error) == (RunStatus.FAILED, ErrorCode.POLICY_VIOLATION)
+    assert outcome.provider_stopped and not any(map(alive, cli.children))
+
+
+def test_the_always_present_exit_tool_is_tolerated(store: WorkspaceStore, cli: CliDouble) -> None:
+    cli.configure(stream=(init(tools=["Read", "EndConversation"]), result()))
+    assert plan(store, provider(cli)).status is RunStatus.COMPLETED
+
+
+# Timeout, cancellation and process-tree cleanup
+
+FAMILY = ["group", "own-session", "orphan", "stubborn"]
+
+
+def assert_all_dead(cli: CliDouble, count: int) -> None:
+    assert len(cli.children) == count
+    assert [pid for pid in cli.children if alive(pid)] == []
+
+
+def test_timeout_removes_the_whole_process_tree(store: WorkspaceStore, cli: CliDouble) -> None:
+    cli.configure(stream=(init(),), hang=True, children=FAMILY)
+    outcome = plan(store, provider(cli), timeout_seconds=2)
+    assert (outcome.status, outcome.provider_stopped) == (RunStatus.TIMED_OUT, True)
+    assert_all_dead(cli, len(FAMILY))
+
+
+def test_cancellation_removes_the_whole_process_tree(store: WorkspaceStore, cli: CliDouble) -> None:
+    cli.configure(
+        stream=(init(), assistant(text())), hang=True, children=FAMILY, ignore_sigterm=True
+    )
+
+    async def scenario() -> RunResult:
+        cancel = asyncio.Event()
+
+        def on_event(event: StreamEvent) -> None:
+            if event.kind is StreamEventKind.TEXT:
+                cancel.set()
+
+        session = planning_session(store)
+        return await Dispatcher(store, [provider(cli)], poll_seconds=0.01).plan(
+            session.id, "claude-code", "Plan", actor=HUMAN, cancel=cancel, on_event=on_event
+        )
+
+    outcome = bounded(scenario())
+    assert (outcome.status, outcome.provider_stopped) == (RunStatus.CANCELLED, True)
+    assert_all_dead(cli, len(FAMILY))
+
+
+def test_cancelling_the_task_also_cleans_up(store: WorkspaceStore, cli: CliDouble) -> None:
+    cli.configure(stream=(init(),), hang=True, children=["group", "own-session"])
+
+    async def scenario() -> None:
+        session = planning_session(store)
+        task = asyncio.create_task(
+            Dispatcher(store, [provider(cli)]).plan(session.id, "claude-code", "Plan", actor=HUMAN)
+        )
+        while len(cli.children) < 2:
+            await asyncio.sleep(0.01)
+        task.cancel()
+        await task
+
+    with pytest.raises(asyncio.CancelledError):
+        bounded(scenario())
+    assert_all_dead(cli, 2)
+    assert [run.status for run in store.list_runs()] == [RunStatus.CANCELLED]
+
+
+def test_leftover_children_are_removed_after_success(store: WorkspaceStore, cli: CliDouble) -> None:
+    cli.configure(children=["group", "orphan"])
+    outcome = plan(store, provider(cli))
+    assert outcome.status is RunStatus.COMPLETED and outcome.provider_stopped
+    assert_all_dead(cli, 2)
+
+
+def test_a_lingering_cli_is_terminated_after_its_result(
+    store: WorkspaceStore, cli: CliDouble
+) -> None:
+    cli.configure(hang=True)
+    outcome = plan(store, provider(cli), timeout_seconds=10)
+    assert (outcome.status, outcome.text) == (RunStatus.COMPLETED, "Final plan")
+
+
+def test_outcome_is_delivered_only_after_cleanup(
+    cli: CliDouble, tmp_path: Path, workdir: Path
+) -> None:
+    cli.configure(children=["group"])
+
+    async def scenario() -> None:
+        async for item in provider(cli).run(request(workdir)):
+            if isinstance(item, ProviderOutcome):
+                assert_all_dead(cli, 1)
+
+    bounded(scenario())
+
+
+@pytest.mark.parametrize("hang", [True, False])
+def test_surviving_processes_leave_the_run_unfinished(
+    store: WorkspaceStore, cli: CliDouble, monkeypatch: pytest.MonkeyPatch, hang: bool
+) -> None:
+    cli.configure(children=["group"], hang=hang, stream=(init(),) if hang else SUCCESS)
+    adapter = provider(cli, term_grace=0.05, kill_grace=0.1)
+    real_kill = os.kill
+    session = planning_session(store)
+
+    def unkillable_child(pid: int, signum: int) -> None:
+        if pid not in cli.children:
+            real_kill(pid, signum)
+
+    monkeypatch.setattr("karusu.providers.process.os.kill", unkillable_child)
+    outcome = plan(store, adapter, session, timeout_seconds=2)
+    assert outcome.provider_stopped is False
+    assert outcome.run.status is RunStatus.RUNNING
+    with pytest.raises(TransitionError, match="unfinished"):
+        plan(store, adapter, session)
+    assert any(map(alive, cli.children))
+    assert EventKind.RUN_FINISHED not in [event.kind for event in store.list_events()]
+
+
+def test_unconfirmed_probe_cleanup_is_not_disguised(
+    store: WorkspaceStore, cli: CliDouble, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    adapter = provider(cli)
+    ready = status_of(adapter)
+    real_terminate = ProcessTree.terminate
+
+    async def status() -> ProviderStatus:
+        return ready
+
+    async def survive(self: ProcessTree) -> None:
+        await real_terminate(self)
+        raise StopUnconfirmed("still running")
+
+    monkeypatch.setattr(adapter, "status", status)
+    monkeypatch.setattr(ProcessTree, "terminate", survive)
+    outcome = plan(store, adapter)
+    assert (outcome.provider_stopped, outcome.run.status) == (False, RunStatus.RUNNING)
+    assert cli.runs == []

@@ -3,6 +3,7 @@
 import sqlite3
 
 from karusu.domain import (
+    MAX_RUNS_PER_REVISION,
     Actor,
     ActorKind,
     AttemptLimitError,
@@ -32,20 +33,33 @@ class RunRecords:
         actor: Actor,
         *,
         context_bytes: int = 0,
+        continuation: bool = False,
     ) -> ProviderRun:
-        """Check authority and record a run before any provider is invoked."""
+        """Check authority and record a run before any provider is invoked.
+
+        Continuing a completed run is ordinary conversation. Anything else, including
+        continuing a run that did not complete, spends one of the approved attempts.
+        """
         with self.transaction():
             session = self.get_session(session_id)
             session.require_open(session.kind)
             if session.provider is not None and session.provider.provider != provider:
                 raise AuthorizationError("session is bound to another provider")
+            if continuation and self.continuation_for(session.id, provider) is None:
+                raise TransitionError("this session has no provider session to continue")
+            follow_up = continuation and self._last_run_completed(session.id, provider)
             mission = None
             if session.mission_id is not None:
                 mission = self.get_mission(session.mission_id)
                 if not mission.permits_execution_sessions:
                     raise AuthorizationError("execution requires an authorized mission")
                 self._require_current(mission.scope)
-                self._require_attempt_left(mission)
+                if self._count_runs(mission.id, mission.scope.revision) >= MAX_RUNS_PER_REVISION:
+                    raise AttemptLimitError(
+                        f"a scope revision allows at most {MAX_RUNS_PER_REVISION} runs"
+                    )
+                if not follow_up:
+                    self._require_attempt_left(mission)
             if self._has_open_run(session_id=session.id) or (
                 mission and self._has_open_run(mission_id=mission.id)
             ):
@@ -58,6 +72,7 @@ class RunRecords:
                 provider=provider,
                 mission_id=mission.id if mission else None,
                 scope_revision=mission.scope.revision if mission else None,
+                follow_up=follow_up,
             )
             self._insert(
                 "runs",
@@ -65,6 +80,7 @@ class RunRecords:
                 session_id=run.session_id,
                 mission_id=run.mission_id,
                 scope_revision=run.scope_revision,
+                follow_up=int(run.follow_up),
                 provider=run.provider,
                 status=run.status.value,
                 started_at=run.started_at.isoformat(),
@@ -75,10 +91,13 @@ class RunRecords:
                 "actor_kind": actor.kind.value,
                 "actor_name": actor.name,
                 "context_bytes": context_bytes,
+                "follow_up": follow_up,
             }
             if mission:
                 attributes["scope_revision"] = mission.scope.revision
-                attributes["attempt"] = self.count_attempts(mission.id, mission.scope.revision)
+                attributes["attempts_used"] = self.count_attempts(
+                    mission.id, mission.scope.revision
+                )
             self._append_run_event(EventKind.RUN_STARTED, run, "Provider run started", attributes)
         return run
 
@@ -144,10 +163,11 @@ class RunRecords:
         return tuple(self._run(row) for row in rows)
 
     def count_attempts(self, mission_id: str, scope_revision: int) -> int:
-        """Every dispatch counts, however it ended."""
+        """Runs spending the attempt budget: all but follow-ups that completed."""
         return self._db.execute(
-            "SELECT count(*) FROM runs WHERE mission_id = ? AND scope_revision = ?",
-            (mission_id, scope_revision),
+            """SELECT count(*) FROM runs WHERE mission_id = ? AND scope_revision = ?
+                AND NOT (follow_up = 1 AND status = ?)""",
+            (mission_id, scope_revision, RunStatus.COMPLETED.value),
         ).fetchone()[0]
 
     def run_is_authorized(self, run_id: str) -> bool:
@@ -173,6 +193,25 @@ class RunRecords:
             (session_id, provider),
         ).fetchone()
         return None if row is None else row[0]
+
+    def _count_runs(self, mission_id: str, scope_revision: int) -> int:
+        return self._db.execute(
+            "SELECT count(*) FROM runs WHERE mission_id = ? AND scope_revision = ?",
+            (mission_id, scope_revision),
+        ).fetchone()[0]
+
+    def _last_run_completed(self, session_id: str, provider: str) -> bool:
+        """Whether the latest run completed and left the provider session to continue from."""
+        row = self._db.execute(
+            """SELECT status, external_session_id FROM runs
+                WHERE session_id = ? AND provider = ? ORDER BY sequence DESC LIMIT 1""",
+            (session_id, provider),
+        ).fetchone()
+        return (
+            row is not None
+            and row["status"] == RunStatus.COMPLETED.value
+            and row["external_session_id"] is not None
+        )
 
     def _require_attempt_left(self, mission: Mission) -> None:
         used = self.count_attempts(mission.id, mission.scope.revision)
@@ -210,6 +249,7 @@ class RunRecords:
             session_id=row["session_id"],
             mission_id=row["mission_id"],
             scope_revision=row["scope_revision"],
+            follow_up=bool(row["follow_up"]),
             provider=row["provider"],
             status=RunStatus(row["status"]),
             error=None if row["error"] is None else ErrorCode(row["error"]),

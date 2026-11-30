@@ -37,7 +37,7 @@ def is_within(module: str, package: str) -> bool:
 def test_layers_import_only_the_standard_library_and_allowed_packages(
     package: str, internal: tuple[str, ...]
 ) -> None:
-    files = list((SOURCE / package).glob("*.py"))
+    files = list((SOURCE / package).rglob("*.py"))
     assert files
     for path in files:
         for module in imported_modules(path):
@@ -61,6 +61,7 @@ def test_domain_loads_without_persistence_or_ui() -> None:
 def test_domain_and_dispatch_name_no_vendor() -> None:
     vendors = ("claude", "anthropic", "codex", "openai", "gemini", "kern")
     paths = [*(SOURCE / "domain").glob("*.py"), *(SOURCE / "providers").glob("*.py")]
+    assert (SOURCE / "providers" / "claude_code").is_dir()  # Vendor knowledge lives only here.
     for path in [*paths, SOURCE / "dispatch.py"]:
         words = set(re.findall(r"[a-z]+", path.read_text(encoding="utf-8").lower()))
         assert not words & set(vendors), path.name

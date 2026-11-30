@@ -5,6 +5,8 @@
 - Status: **Accepted for implementation** under the mission brief; owner acceptance of the
   result is a separate decision
 - Amends: [ADR-002](ADR-002-DOMAIN-AND-PERSISTENCE.md)
+- Amended by [ADR-004](ADR-004-CLAUDE-CODE-PLANNING.md): attempt accounting and schema
+  version 3
 
 ## Context
 

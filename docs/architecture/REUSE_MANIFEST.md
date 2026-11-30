@@ -2,7 +2,8 @@
 
 Provenance record for any code, asset or substantial design taken from outside this
 repository. **No external code or assets have been copied.** One process description is
-adapted (R-001) and one design influence awaits confirmation (R-002). Inspection findings are
+adapted (R-001) and one design influence is accepted for internal development (R-002).
+Inspection findings are
 in the [reuse assessment](REUSE_ASSESSMENT.md). Dependencies are tracked in `uv.lock`.
 
 ## Candidate sources
@@ -36,7 +37,8 @@ Pattern adaptation also gets an entry. It must be written fresh, without copying
 | ID | Origin and revision | Ownership and license | Classification | Destination | Authorization |
 | --- | --- | --- | --- | --- | --- |
 | R-001 | `mmontielpz/ai-sdlc-lite` at `db18f9da5652872fbdd31c05e605083979c58ab9`: `AGENTS.md`, `WORKFLOW.md`, `README.md`, `TASK.md`, `CHECKLIST.md`, `.agents/skills/ai-sdlc-lite/SKILL.md` | AI-SDLC Lite contributors; MIT | Pattern, summarized in new wording; no tooling or templates taken | `AGENTS.md` (documentation; no tests) | KARUSU-004 brief, 2026-11-29: align `AGENTS.md`. Terms under a future KARUSU license not addressed. |
-| R-002 | T-Platform `134b5af8`, T-Runtime `68d390b8`, TAKO `57b351d8` (paths in the assessment) | Owner appears as sole commit author of the files checked; employer or client claims unknown. TAKO Apache-2.0; others unlicensed | Ideas only; written fresh, no source text | `src/karusu/providers/`, `dispatch.py`; `tests/test_dispatch.py` | **Pending owner confirmation.** The KARUSU-005 brief authorized inspection, not adaptation. |
+| R-002 | T-Platform `134b5af8`, T-Runtime `68d390b8`, TAKO `57b351d8` (paths in the assessment) | Owner appears as sole commit author of the files checked; employer or client claims unknown. TAKO Apache-2.0; others unlicensed | Ideas only; written fresh, no source text | `src/karusu/providers/`, `dispatch.py`; `tests/test_dispatch.py` | **Conceptually accepted for internal development** (KARUSU-006 brief, 2026-11-29), subject to publication review. No source extraction. |
+| R-003 | Claude Code CLI 2.1.332 help and `code.claude.com/docs`, read 2026-11-29 | Anthropic; documentation and product terms apply | Interface facts only (flags, message shapes); no code or documentation text copied; fixtures hand-written | `src/karusu/providers/claude_code/`; `tests/test_claude_code.py`, `cli_double.py` | KARUSU-006 brief: implement from verified public CLI behavior. |
 
 ### R-001 notes
 
@@ -56,7 +58,9 @@ The contract was written after the inspection, so these shared ideas are declare
 - Permission denial is its own event (T-Platform, T-Runtime).
 
 Cancellation, authentication status without credential access and reported-only usage are
-also requirements of the mission brief. If the owner declines, revisit the remaining items.
+also requirements of the mission brief. **Publication review is still required** before the
+repository or a package is published. The KARUSU-006 adapter was written without reopening the
+private sources.
 
 Hygiene: no source text, secrets or endpoints carried over. T-Platform commits also carry AI
 co-author trailers, to be considered in any ownership review.

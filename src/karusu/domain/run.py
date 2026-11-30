@@ -39,6 +39,10 @@ class ErrorCode(StrEnum):
     RATE_LIMITED = "rate_limited"
     PROTOCOL_ERROR = "protocol_error"
     PROVIDER_FAILURE = "provider_failure"
+    POLICY_VIOLATION = "policy_violation"  # The provider exceeded what the run allows.
+
+
+MAX_RUNS_PER_REVISION = 20  # Every execution run, follow-ups included.
 
 
 class AttemptLimitError(AuthorizationError):
@@ -80,6 +84,7 @@ class ProviderRun:
     provider: str
     mission_id: str | None = None
     scope_revision: int | None = None
+    follow_up: bool = False  # Continues a completed run of the same session.
     status: RunStatus = RunStatus.RUNNING
     error: ErrorCode | None = None
     external_session_id: str | None = None
@@ -95,6 +100,7 @@ class ProviderRun:
         ProviderRef(provider=self.provider, external_id=self.external_session_id)
         require_type(self.status, RunStatus, "run.status")
         require_utc(self.started_at, "run.started_at")
+        require_type(self.follow_up, bool, "run.follow_up")
         if (self.mission_id is None) != (self.scope_revision is None):
             raise ValidationError("a mission run names both mission and scope revision")
         if self.mission_id is not None:
