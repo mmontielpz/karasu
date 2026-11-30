@@ -37,6 +37,29 @@ reporting. These rules summarize AI-SDLC Lite at the revision recorded in the
 
 Priority when trading off: outcome, then time, then tokens.
 
+### Verifier
+
+Use the `ai-sdlc` command from the distribution pinned in the
+[reuse manifest](docs/architecture/REUSE_MANIFEST.md). Its location is machine-local.
+
+1. Check the installed Skill (`ai-sdlc init --repo . --target claude-code --check`) and keep
+   it excluded in `.git/info/exclude`.
+2. Capture `ai-sdlc baseline` once, before the first tracked change, into a file outside
+   every work tree. Record its SHA-256. Never recapture after work has started.
+3. In the result file, set `execution_state` to `in_progress` first and `complete` last. List
+   approved governance or test files in `allowed_sensitive_paths`, and expected caches in
+   `ignorable_paths`.
+4. Run the checks yourself; `ai-sdlc verify` runs none. Its exit codes 0, 1 and 2 mean
+   `PASS`, `PARTIAL` and `BLOCKED`. A missing tool or report is `BLOCKED`.
+5. State the limits: a baseline the working agent can modify is unauthenticated, and an agent
+   verifying its own work is not independent verification.
+
+### Mission budget
+
+- One bounded behavior per mission, aiming under about 1,000 changed lines.
+- The brief states an active-time budget. Stop and ask when it is reached.
+- Report time, tokens and cost only when measured; otherwise `UNKNOWN`.
+
 ## Requires explicit authorization
 
 Neither a PASS nor acceptance grants these:
@@ -66,6 +89,17 @@ blocked action is never bypassed.
 - Keep one source of truth per concern. Git is authoritative for repository state.
 - Never commit credentials, local state or private paths.
 - Significant architecture decisions get a new ADR in `docs/architecture/`.
+
+## Test tiers
+
+| When | Run |
+| --- | --- |
+| While working on behavior | Tests for the touched modules, `ruff check`, `ruff format --check` |
+| Documentation-only change | `git diff --check`, link review and any test that reads a changed file |
+| Before committing | The full block below |
+| Final handoff | The checks agreed at Gate 1 |
+
+Reused earlier results are labelled as historical, never as a new run.
 
 ## Verify before committing
 

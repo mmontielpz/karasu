@@ -16,17 +16,33 @@ authorized scope.
 | KARUSU-007 | Obsidian Rose tokens, Textual theme, raven candidates and brand assets ([ADR-005](architecture/ADR-005-VISUAL-IDENTITY.md)) | Accepted; its artwork candidates superseded |
 | KARUSU-007A | Canonical branding integrated and workspace requirements recorded ([ADR-006](architecture/ADR-006-CANONICAL-BRANDING.md)) | Accepted; visual identity approved |
 | KARUSU-008 | Interactive workspace over local state and the simulated provider ([ADR-007](architecture/ADR-007-WORKSPACE.md)) | Pending |
+| KARUSU-008A | Independent engineering audit: continue with targeted simplification (report held outside the repository) | Accepted |
+
+## Current
+
+| Mission | Scope | Status |
+| --- | --- | --- |
+| KARUSU-008B (local part) | Documentation alignment and use of the AI-SDLC Lite verifier | Authorized 2026-11-30; owner acceptance pending |
 
 ## Proposed sequence
 
-| Step | Outcome |
-| --- | --- |
-| KARUSU-009 | Qualify read-only planning on a live provider: a bounded, explicitly authorized probe in a disposable repository, and a decision on OS sandboxing |
-| Later | Connect the qualified provider to the Planning pane, with consent for paid use |
-| Later | Claude Code execution with enforced permissions and result verification |
-| Later | Canonical AI-SDLC Lite CLI integration |
-| Later | Integrated terminal, with its own safety design |
-| After MVP | Codex and KERN integration |
+The order is deliberate: the first slice of 010 precedes 009 (owner decision, 2026-11-30).
+Mission identifiers are unchanged.
+
+| Order | Step | Outcome |
+| --- | --- | --- |
+| 1 | KARUSU-010, slice 1 | Offline, deterministic governance proof: baseline, a test-only writing provider, one declared check, `ai-sdlc verify` and a human decision. No live provider |
+| 2 | KARUSU-009 | Qualify read-only planning on live Claude Code and Codex: bounded, explicitly authorized probes in a disposable repository, and a decision on OS sandboxing |
+| 3 | KARUSU-010, remainder | Agent roles, persisted result handoff, independent review and results returned to planning |
+| 4 | KARUSU-011 | Sandboxed execution and a real collaborative pilot |
+| 5 | KARUSU-012 | Dogfooding and MVP qualification |
+| 6 | KARUSU-013 | UX and visual refinement |
+| Later | Not numbered | Connect a qualified provider to the Planning pane, with consent for paid use |
+| Later | Not numbered | Integrated terminal, with its own safety design |
+| Deferred | Not numbered | AGY, until Claude Code and Codex interoperability is established; KERN integration |
+
+The rest of 008B (remote backup of unpushed commits, push, CI and GitHub governance) is
+**not authorized**. It waits for decisions on artwork distribution rights and backup.
 
 ## Open items
 
@@ -38,3 +54,4 @@ authorized scope.
 - Design: how `allowed_paths` is enforced or verified.
 - Design: how a human actor is authenticated at the interface.
 - Design: Windows support for the workspace lock and process handling.
+- Owner decision: authorize a remote backup of the unpushed commits, and its destination.

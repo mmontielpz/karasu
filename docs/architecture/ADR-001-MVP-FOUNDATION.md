@@ -2,7 +2,8 @@
 
 - Date: 2026-11-29
 - Mission: KARUSU-003
-- Status: **Accepted**, except licensing, which is **Proposed**
+- Status: **Accepted**, except licensing, which is **Proposed**; decision 7 is
+  [amended](#amendment-karusu-008b)
 
 ## Context
 
@@ -41,3 +42,14 @@ license metadata, and the `Private :: Do Not Upload` classifier blocks PyPI publ
 - Boundaries are conventions until code and import checks enforce them.
 - Provider neutrality must be proven when a second provider arrives.
 - Reuse is blocked until the [reuse manifest](REUSE_MANIFEST.md) requirements are met.
+
+## Amendment (KARUSU-008B)
+
+Owner decisions of 2026-11-30 (KARUSU-CHECKPOINT-001 and the KARUSU-008B authorization)
+replace decision 7:
+
+- Claude Code and Codex are both in the MVP scope. Claude Code remains first.
+- AGY is deferred until Claude Code and Codex interoperability is established.
+- KERN integration comes later.
+
+This changes scope only. No Codex adapter exists, and live dispatch stays disabled.

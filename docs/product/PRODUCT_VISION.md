@@ -29,7 +29,7 @@ One workspace, two complementary sides:
 | Principle | Meaning |
 | --- | --- |
 | Local-first | KARUSU keeps its state on the user's machine and needs no KARUSU cloud service. A chosen provider may still call its own service. |
-| Provider-agnostic | Core behavior does not depend on one vendor. Claude Code is first; Codex and KERN come later. |
+| Provider-agnostic | Core behavior does not depend on one vendor. Claude Code and Codex are in the MVP, Claude Code first. AGY is deferred until those two interoperate; KERN comes later. |
 | Low cognitive load | Show what needs attention; keep the rest one keystroke away. |
 | Governed | AI-SDLC Lite: bounded scope, observable execution, verified outcomes. |
 
@@ -38,4 +38,4 @@ One workspace, two complementary sides:
 - Cloud infrastructure or microservices.
 - A custom inference engine.
 - Dependence on the complete T-Runtime.
-- Providers other than Claude Code.
+- Providers other than Claude Code and Codex.
