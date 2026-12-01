@@ -32,7 +32,8 @@ and the findings N1–N5 in the [backlog](#backlog) remain open.
 
 | Mission | Scope | Status |
 | --- | --- | --- |
-| KARUSU-010-R4 | Cleanup proof, single-use confirmation, simpler interface | Authorized 2026-12-01 UTC; offline only; C1 exceeded its line limit (gate FAIL, kept), continuation authorized; review and acceptance pending |
+| KARUSU-010-CLOSURE-001 | Close KARUSU-010: dev2 framework pin, separate-context review of R4, two cleanup fixes, bounded live qualification | Authorized 2026-12-01 UTC; results are recorded on its pull request for the exact revision; Gate 2 pending |
+| KARUSU-010-R4 | Cleanup proof, single-use confirmation, simpler interface | Preserved unaccepted (`f38ea11`); C1 exceeded its line limit (gate FAIL, kept) |
 | KARUSU-010-R3 | Reliability, observability and minimum Developer Experience for live planning, in an isolated clone | **PARTIAL**; review verdict CHANGES_REQUIRED |
 | KARUSU-010, live planning | The qualified planner in the workspace ([ADR-004](architecture/ADR-004-CLAUDE-CODE-PLANNING.md#amendment-karusu-010-live-planning)) | Authorized 2026-12-01 UTC; live product validation and owner acceptance pending |
 

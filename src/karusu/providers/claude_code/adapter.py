@@ -618,40 +618,44 @@ class ClaudeCodeProvider:
         with tempfile.TemporaryDirectory(prefix=PROBE_PREFIX) as directory:
             marker = Path(directory).name
             ledger.opening(marker)
+            tree = errors = None
             try:
-                tree = await ProcessTree.spawn(
-                    self._command(
-                        executable,
-                        list(arguments),
-                        child_environment(self._environ),
-                        config=self.config_directory,
-                        work=Path(directory),
-                        relay=None,
-                    ),
-                    cwd=directory,
-                    env=child_environment(self._environ),
-                    **self._graces,
-                )
-            except OSError as error:
-                confirm_gone(marker)
-                ledger.proved(marker)
-                raise ProviderError(ErrorCode.UNAVAILABLE, "the CLI could not run") from error
-            errors = asyncio.create_task(_discard(tree.process.stderr))
-            try:
-                tree.process.stdin.close()
-                output = b""
-                async with asyncio.timeout(self._probe_timeout):
-                    while chunk := await tree.process.stdout.read(64 * 1024):
-                        output += chunk
-                        if len(output) > MAX_PROBE_BYTES:
-                            raise ProviderError(ErrorCode.PROTOCOL_ERROR, "CLI output too large")
-                    await tree.exit_code(self._probe_timeout)
-            except TimeoutError as error:
-                raise ProviderError(ErrorCode.UNAVAILABLE, "the CLI did not answer") from error
-            finally:
-                errors.cancel()
+                try:
+                    tree = await ProcessTree.spawn(
+                        self._command(
+                            executable,
+                            list(arguments),
+                            child_environment(self._environ),
+                            config=self.config_directory,
+                            work=Path(directory),
+                            relay=None,
+                        ),
+                        cwd=directory,
+                        env=child_environment(self._environ),
+                        **self._graces,
+                    )
+                except OSError as error:
+                    raise ProviderError(ErrorCode.UNAVAILABLE, "the CLI could not run") from error
+                errors = asyncio.create_task(_discard(tree.process.stderr))
+                try:
+                    tree.process.stdin.close()
+                    output = b""
+                    async with asyncio.timeout(self._probe_timeout):
+                        while chunk := await tree.process.stdout.read(64 * 1024):
+                            output += chunk
+                            if len(output) > MAX_PROBE_BYTES:
+                                raise ProviderError(
+                                    ErrorCode.PROTOCOL_ERROR, "CLI output too large"
+                                )
+                        await tree.exit_code(self._probe_timeout)
+                except TimeoutError as error:
+                    raise ProviderError(ErrorCode.UNAVAILABLE, "the CLI did not answer") from error
+            finally:  # However starting or reading ended, including cancellation.
+                if errors is not None:
+                    errors.cancel()
                 try:
                     await _end(tree, marker, ledger)  # `StopUnconfirmed` reaches the caller.
                 finally:
-                    await asyncio.gather(errors, return_exceptions=True)
+                    if errors is not None:
+                        await asyncio.gather(errors, return_exceptions=True)
         return output.decode("utf-8", errors="replace")

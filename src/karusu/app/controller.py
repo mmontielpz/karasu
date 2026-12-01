@@ -152,7 +152,8 @@ class WorkspaceController:
         self.planner_ready = True
         self.planning_outcome = ""  # How the latest attempt in this session ended.
         self.activity_subject = "mission"  # Or "planning": whichever was chosen last.
-        self._checking: asyncio.Task | None = None
+        self._checking: asyncio.Task | None = None  # The latest readiness check.
+        self._checks: set[asyncio.Task] = set()  # Every one still running.
         self._lock = lock
         self._listeners: list[Listener] = []
         self._notice: Notice = lambda message, severity: None
@@ -340,7 +341,13 @@ class WorkspaceController:
         self.planner_ready, self.planner_readiness = False, "Checking readiness…"
         chosen = self.planner
 
+        earlier = tuple(self._checks)
+
         async def check() -> None:
+            if earlier:  # One readiness check at a time: two would see each other's sandbox.
+                await asyncio.wait(earlier)
+            if self._closed or self.planner is not chosen:
+                return
             statuses = await self._dispatcher.discover(only=(chosen.provider,))
             if self._closed or self.planner is not chosen:
                 return
@@ -350,6 +357,8 @@ class WorkspaceController:
             self._changed()
 
         self._checking = asyncio.get_running_loop().create_task(check())
+        self._checks.add(self._checking)
+        self._checking.add_done_callback(self._checks.discard)
         self._changed()
         return self._checking
 
@@ -833,9 +842,9 @@ class WorkspaceController:
         self._listeners.clear()  # Nothing may redraw from a store that is about to close.
         self.stop_planning()
         self.stop_run()
-        if self._checking is not None:
-            self._checking.cancel()
-        started = (self._planning_task, self._execution_task, self._checking)
+        for check in self._checks:
+            check.cancel()
+        started = (self._planning_task, self._execution_task, *self._checks)
         tasks = {t for t in started if t and not t.done()}
         if tasks:
             _, pending = await asyncio.wait(tasks, timeout=SHUTDOWN_SECONDS)

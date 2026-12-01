@@ -22,6 +22,7 @@ import pytest
 from cli_double import CliDouble
 from test_live_planning import Bench, bounded, choose_live, send
 
+from karusu.providers import CleanupLedger
 from karusu.providers.claude_code import adapter as module
 from karusu.providers.instance import LiveInstance
 from karusu.providers.process import ProcessTree
@@ -468,3 +469,48 @@ def test_only_one_instance_may_use_a_live_provider(bench: Bench, own_live_claim:
         other.wait(timeout=10)
         other.stdout.close()
     bounded(allowed())
+
+
+def test_a_probe_cancelled_while_starting_is_still_looked_for(
+    bench: Bench, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Cancellation during spawn must not skip the independent check (R4 review, M-2)."""
+
+    async def cancelled(*args: object, **kwargs: object) -> None:
+        raise asyncio.CancelledError
+
+    async def scenario() -> None:
+        controller = await bench.open()
+        try:
+            adapter = controller._dispatcher._providers["claude-code"]
+            monkeypatch.setattr(ProcessTree, "spawn", cancelled)
+            ledger = CleanupLedger()
+            with pytest.raises(asyncio.CancelledError):
+                await adapter._probe(bench.cli.path.resolve(), "--version", ledger=ledger)
+            assert ledger.clean, "an empty sandbox was left unproved"
+        finally:
+            await controller.shutdown()
+
+    bounded(scenario())
+
+
+def test_quitting_waits_for_an_earlier_readiness_check_too(
+    bench: Bench, survivor: Survivor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A superseded check must still record its cleanup before the store closes (M-1)."""
+
+    async def scenario() -> None:
+        controller = await bench.open()
+        looked = on_look(monkeypatch, survivor, "karusu-probe-")
+        bench.cli.configure(probe_hang=True)
+        controller.next_planner()  # Live: the first check starts.
+        earlier = controller._checking
+        while not bench.cli.calls:  # Its first probe is running.
+            await asyncio.sleep(0.01)
+        controller.next_planner()  # Simulated.
+        controller.next_planner()  # Live again, while the first check may still run.
+        await controller.shutdown()
+        assert earlier.done() and looked
+        await assert_blocked_after_restart(bench, run=False)
+
+    bounded(scenario())
