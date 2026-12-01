@@ -105,13 +105,16 @@ def test_only_the_ui_imports_the_ui_toolkit() -> None:
 def test_domain_and_dispatch_name_no_vendor() -> None:
     vendors = ("claude", "anthropic", "codex", "openai", "gemini", "kern")
     layers = ("domain", "providers", "design", "ui")
-    vendor_code = SOURCE / "providers" / "claude_code"  # Vendor knowledge lives only here,
-    assert vendor_code.is_dir()  # and in the composition point, `app/providers.py`.
+    vendor_dirs = (
+        SOURCE / "providers" / "claude_code",
+        SOURCE / "providers" / "codex",
+    )  # Vendor knowledge lives only here, and in the composition point, `app/providers.py`.
+    assert all(d.is_dir() for d in vendor_dirs)
     paths = [
         path
         for layer in layers
         for path in (SOURCE / layer).rglob("*.py")
-        if vendor_code not in path.parents
+        if not any(vendor_dir in path.parents for vendor_dir in vendor_dirs)
     ]
     singles = ("dispatch.py", "repository.py", "environment.py")
     for path in [*paths, *(SOURCE / name for name in singles)]:
@@ -146,5 +149,5 @@ def test_processes_start_only_in_known_places_and_never_through_a_shell() -> Non
     assert starters == {
         "repository.py",
         "providers/process.py",
-        "providers/claude_code/relay.py",
+        "providers/relay.py",
     }

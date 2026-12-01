@@ -26,6 +26,7 @@ authorized scope. Direction, capability generations (G0–G7) and autonomy level
 | KARUSU-PRODUCT-REQUIREMENTS-001 | Conversation-first requirements DX-21 to DX-30 (`cdd6c85`, merged `1eeb784`) | Accepted 2026-12-01 |
 | KARUSU-PROFESSIONAL-FOUNDATION-001 | Governance, engineering quality, readiness material, website preview and [ADR-009](architecture/ADR-009-PROVIDER-AGNOSTIC-RESOURCE-MANAGEMENT.md); accepted `da57e81`, merged `1263db3` | Accepted and closed 2026-12-01 |
 | KARUSU-EXPERIMENTAL-OSS-LAUNCH-001 | [Public repository](https://github.com/mmontielpz/karusu), [website](https://mmontielpz.github.io/karusu/) and [pre-release](https://github.com/mmontielpz/karusu/releases/tag/v0.1.0.dev0) `v0.1.0.dev0` at `0654996` ([record](engineering/PUBLICATION.md)) | Closed 2026-12-01 within its demonstrated scope; audit PARTIAL; no milestone met |
+| KARUSU-POST-LAUNCH-RECONCILIATION-001 | Reconciled documents with the public launch; merged as `a688fba` (PR #6) | Accepted and closed 2026-12-01 |
 
 The slice 1 review was made by a separate session of the same model, not by an independent
 human; an earlier review by another agent ended incomplete. Its acceptance covers no live
@@ -52,7 +53,6 @@ KARUSU-010 evidence, and its limits:
 | Mission | Scope | Status |
 | --- | --- | --- |
 | AI-SDLC-LITE-MULTIPROVIDER-QUALIFICATION-001 | Codex CLI and AGY as external engineering providers ([results](handoff/ENGINEERING-PROVIDERS.md)) | Overall **PARTIAL**: Codex PASS within scope; AGY PARTIAL pending paid-credit control. Checkpoint `7689c0b` accepted 2026-12-01 as evidence and roadmap record, not as mission PASS |
-| KARUSU-POST-LAUNCH-RECONCILIATION-001 | Reconcile documents with the public launch; documentation only | Gate 1 approved 2026-12-01; Gate 2 pending |
 
 ## Adoption milestones
 
