@@ -7,7 +7,7 @@ Nothing here runs unless `plan` or `execute` is called, and nothing is retried a
 import asyncio
 import hashlib
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from enum import StrEnum
 
@@ -45,7 +45,14 @@ from karusu.providers import (
     RunRequest,
     StopUnconfirmed,
 )
-from karusu.storage import ConflictError, WorkspaceStore, document_is_current
+from karusu.providers.instance import LiveInstance
+from karusu.providers.residents import boot_id, sandboxed
+from karusu.storage import (
+    CleanupBlock,
+    ConflictError,
+    WorkspaceStore,
+    document_is_current,
+)
 
 DEFAULT_TIMEOUT_SECONDS = 600.0
 MAX_TIMEOUT_SECONDS = 3600.0
@@ -66,6 +73,19 @@ OBSERVED_KEYS = (
     "reply_bytes",
     "reply_shape",
 )
+
+
+OTHER_INSTANCE = "another KARUSU holds live planning on this machine; close it first"
+
+
+@dataclass(frozen=True, kw_only=True)
+class Verification:
+    """The result of looking for the processes behind blocks on live runs."""
+
+    lifted: int = 0
+    remaining: int = 0
+    found: tuple[int, ...] = ()
+    unknown: bool = False  # The look itself failed.
 
 
 def digest(text: str) -> str:
@@ -141,6 +161,9 @@ class Dispatcher:
         status_timeout_seconds: float = 10.0,
         stop_grace_seconds: float = 5.0,
         cleanup_limit_seconds: float = CLEANUP_LIMIT_SECONDS,
+        live_providers: Iterable[str] = (),
+        exclusion: LiveInstance | None = None,
+        scan: Callable[[], set[int]] = sandboxed,
     ) -> None:
         self._store = store
         self._providers: dict[str, Provider] = {}
@@ -151,7 +174,15 @@ class Dispatcher:
         self._limits = limits or ContextLimits()
         self._poll = poll_seconds
         self._cleanup_limit = cleanup_limit_seconds
-        self._cleanup_failed = False  # Sticky for as long as this dispatcher lives.
+        # Live providers, known even where none is registered: their saved runs need proof.
+        self._live = set(live_providers) | {
+            name
+            for name, provider in self._providers.items()
+            if getattr(provider, "requires_confirmation", False)
+        }
+        self._exclusion = exclusion or LiveInstance()
+        self._scan = scan
+        self._driving: set[str] = set()  # Runs this process is conducting now.
         self._status_timeout = status_timeout_seconds
         self._grace = stop_grace_seconds
 
@@ -167,8 +198,39 @@ class Dispatcher:
 
     @property
     def cleanup_blocked(self) -> bool:
-        """Whether an unconfirmed cleanup forbids further runs that need confirmation."""
-        return self._cleanup_failed or bool(self._store.unconfirmed_cleanups())
+        """Whether anything lacks proof that its processes are gone, which forbids live runs."""
+        return bool(self.blocks())
+
+    def blocks(self) -> tuple[CleanupBlock, ...]:
+        return self._store.cleanup_blocks(self._live, driving=frozenset(self._driving))
+
+    def verify_absence(self) -> Verification:
+        """Lift blocks only where absence is established now: the machine has since restarted,
+        or a look finds no process of any KARUSU sandbox. Nothing is killed here. A process
+        that is found, or a look that fails, leaves the block in place."""
+        blocks, boot = self.blocks(), boot_id()
+        rest = []
+        for block in blocks:
+            if boot and block.boot_id and block.boot_id != boot:
+                self._store.record_absence(block, method="reboot", boot_id=boot)
+            else:
+                rest.append(block)
+        if rest:
+            try:
+                found = self._scan()
+            except OSError:
+                return Verification(remaining=len(rest), unknown=True)
+            if found:
+                return Verification(remaining=len(rest), found=tuple(sorted(found)))
+            for block in rest:
+                self._store.record_absence(block, method="scan", boot_id=boot)
+        return Verification(lifted=len(blocks))
+
+    def abandon(self, run_id: str, actor: Actor) -> None:
+        """Abandonment ends a record. It is never evidence that processes are gone."""
+        if any(block.run_id == run_id for block in self.blocks()):
+            self._store.record_unconfirmed_cleanup(run_id, {})
+        self._store.abandon_run(run_id, actor)
 
     async def plan(
         self,
@@ -246,79 +308,118 @@ class Dispatcher:
         if provider is None:
             raise ProviderError(ErrorCode.UNAVAILABLE, "provider is not registered")
         authorized: dict[str, str] = {}
-        if kind is SessionKind.PLANNING and getattr(provider, "requires_confirmation", False):
-            if self.cleanup_blocked:
-                raise ProviderError(
-                    ErrorCode.UNAVAILABLE, "an earlier cleanup was not confirmed; run blocked"
-                )
+        live = getattr(provider, "requires_confirmation", False)
+        if kind is SessionKind.PLANNING and live:
+            self._require_unblocked()
             if confirmation is None or confirmation.request_sha256 != digest(instruction or ""):
                 raise AuthorizationError("this request has not been confirmed by a person")
             authorized = confirmation.record()
-        status = await self._status(provider)
-        self._require_usable(status, kind, continue_session)
-        if cancel is not None and cancel.is_set():
-            raise TransitionError("run was cancelled before it started")
+        if live and not self._exclusion.acquire():
+            raise ProviderError(ErrorCode.UNAVAILABLE, OTHER_INSTANCE)
+        try:
+            status = await self._status(provider)
+            if live:
+                self._require_unblocked()  # A readiness check may itself have failed.
+                self._require_no_sandbox()
+            self._require_usable(status, kind, continue_session)
+            if cancel is not None and cancel.is_set():
+                raise TransitionError("run was cancelled before it started")
 
-        # One transaction, with no await inside: what is checked is what gets dispatched.
-        with self._store.transaction():
-            session = self._store.get_session(session_id)
-            if session.kind is not kind:
-                raise AuthorizationError(f"operation requires a {kind} session")
-            scope = None
-            if session.mission_id is not None:
-                scope = self._store.get_mission(session.mission_id).scope
-            permissions = frozenset(scope.permissions if scope else ())
-            if not permissions <= status.permissions:
-                raise ProviderError(
-                    ErrorCode.UNSUPPORTED_CAPABILITY,
-                    "provider cannot grant every permission in the approved scope",
-                )
-            entries, briefs, size = self._context(session_id, transfer_ids)
-            continue_from = None
-            if continue_session:
-                continue_from = self._store.continuation_for(session_id, provider_id)
-                if continue_from is None:
+            # One transaction, with no await inside: what is checked is what gets dispatched.
+            with self._store.transaction():
+                session = self._store.get_session(session_id)
+                if session.kind is not kind:
+                    raise AuthorizationError(f"operation requires a {kind} session")
+                scope = None
+                if session.mission_id is not None:
+                    scope = self._store.get_mission(session.mission_id).scope
+                permissions = frozenset(scope.permissions if scope else ())
+                if not permissions <= status.permissions:
                     raise ProviderError(
-                        ErrorCode.CONTINUATION_UNAVAILABLE,
-                        "this session has no provider session to continue",
+                        ErrorCode.UNSUPPORTED_CAPABILITY,
+                        "provider cannot grant every permission in the approved scope",
                     )
-            request = RunRequest(
-                kind=kind,
-                workspace_root=self._store.workspace.repository.root,
-                instruction=scope.objective if scope else instruction,
-                timeout_seconds=timeout_seconds,
-                permissions=permissions,
-                acceptance_criteria=scope.acceptance_criteria if scope else (),
-                constraints=scope.constraints if scope else (),
-                exclusions=scope.exclusions if scope else (),
-                allowed_paths=scope.allowed_paths if scope else (),
-                context=entries,
-                briefs=briefs,
-                continue_from=continue_from,
+                entries, briefs, size = self._context(session_id, transfer_ids)
+                continue_from = None
+                if continue_session:
+                    continue_from = self._store.continuation_for(session_id, provider_id)
+                    if continue_from is None:
+                        raise ProviderError(
+                            ErrorCode.CONTINUATION_UNAVAILABLE,
+                            "this session has no provider session to continue",
+                        )
+                request = RunRequest(
+                    kind=kind,
+                    workspace_root=self._store.workspace.repository.root,
+                    instruction=scope.objective if scope else instruction,
+                    timeout_seconds=timeout_seconds,
+                    permissions=permissions,
+                    acceptance_criteria=scope.acceptance_criteria if scope else (),
+                    constraints=scope.constraints if scope else (),
+                    exclusions=scope.exclusions if scope else (),
+                    allowed_paths=scope.allowed_paths if scope else (),
+                    context=entries,
+                    briefs=briefs,
+                    continue_from=continue_from,
+                )
+                run = self._store.begin_run(
+                    session_id,
+                    provider_id,
+                    actor,
+                    context_bytes=size,
+                    continuation=continue_session,
+                    annotations=authorized | ({"boot_id": boot_id()} if live else {}),
+                )
+            return await self._drive(provider, request, run, on_event, cancel)
+        finally:
+            if live:
+                self._exclusion.release()
+
+    def _require_unblocked(self) -> None:
+        if self.cleanup_blocked:
+            raise ProviderError(
+                ErrorCode.UNAVAILABLE, "an earlier cleanup was not confirmed; run blocked"
             )
-            run = self._store.begin_run(
-                session_id,
-                provider_id,
-                actor,
-                context_bytes=size,
-                continuation=continue_session,
-                annotations=authorized,
+
+    def _require_no_sandbox(self) -> None:
+        """A net for orphans no record knows about. Exclusion is the instance claim's job."""
+        try:
+            found = self._scan()
+        except OSError as error:
+            raise ProviderError(
+                ErrorCode.UNAVAILABLE, "processes could not be examined; run blocked"
+            ) from error
+        if found:
+            listed = " ".join(map(str, sorted(found)[:8]))
+            raise ProviderError(
+                ErrorCode.UNAVAILABLE, f"a KARUSU sandbox is still running (PID {listed})"
             )
-        return await self._drive(provider, request, run, on_event, cancel)
 
     async def _status(self, provider: Provider) -> ProviderStatus:
-        try:
-            async with asyncio.timeout(self._status_timeout):
-                status = await provider.status()
-        except Exception:  # A broken adapter is unavailable, not a crash. Details may be unsafe.
-            status = None
-        if isinstance(status, ProviderStatus) and status.provider == provider.provider_id:
-            return status
-        return ProviderStatus(
+        live = getattr(provider, "requires_confirmation", False)
+        unavailable = ProviderStatus(
             provider=provider.provider_id,
             availability=Availability.UNAVAILABLE,
             detail="status check failed",
         )
+        if live and not self._exclusion.acquire():
+            return replace(unavailable, detail=OTHER_INSTANCE)
+        try:
+            async with asyncio.timeout(self._status_timeout):
+                status = await provider.status()
+        except StopUnconfirmed as failure:
+            self._store.record_unconfirmed_probe(provider.provider_id, failure.marker, boot_id())
+            if (task := asyncio.current_task()) is not None and task.cancelling():
+                raise asyncio.CancelledError from failure
+            return replace(unavailable, detail="cleanup of a readiness check was not confirmed")
+        except Exception:  # A broken adapter is unavailable, not a crash. Details may be unsafe.
+            status = None
+        finally:
+            if live:
+                self._exclusion.release()
+        if isinstance(status, ProviderStatus) and status.provider == provider.provider_id:
+            return status
+        return unavailable
 
     @staticmethod
     def _require_usable(status: ProviderStatus, kind: SessionKind, continuing: bool) -> None:
@@ -417,6 +518,7 @@ class Dispatcher:
             return None
 
         try:
+            self._driving.add(run.id)
             emit(StreamEventKind.STARTED)
             while status is None:
                 if status := interruption():
@@ -460,17 +562,13 @@ class Dispatcher:
                 )
         except BaseException as interrupted:
             # The caller cancelled the task, or its event handler or the store failed.
-            decided = loop.time()
-            stopped = await self._stop(stream, pending)
             cancelled = isinstance(interrupted, asyncio.CancelledError)
             ending = RunStatus.CANCELLED if cancelled else RunStatus.INTERRUPTED
-            self._record(provider, request, run, ending, started, decided, stopped)
+            await self._conclude(provider, request, run, ending, started, stream, pending)
             raise
 
-        decided = loop.time()
-        stopped = await self._stop(stream, pending)
-        recorded = self._record(
-            provider, request, run, status, started, decided, stopped, error, outcome
+        stopped, recorded = await self._conclude(
+            provider, request, run, status, started, stream, pending, error, outcome
         )
         if recorded is None:  # Cleanup unconfirmed: never a completion or a cancellation.
             status, error, outcome = RunStatus.FAILED, ErrorCode.PROVIDER_FAILURE, None
@@ -489,6 +587,32 @@ class Dispatcher:
             provider_stopped=stopped,
         )
 
+    async def _conclude(
+        self,
+        provider: Provider,
+        request: RunRequest,
+        run: ProviderRun,
+        status: RunStatus,
+        started: float,
+        stream: object,
+        pending: asyncio.Future | None,
+        error: ErrorCode | None = None,
+        outcome: ProviderOutcome | None = None,
+    ) -> tuple[bool, tuple[RunStatus, ErrorCode | None, ProviderOutcome | None] | None]:
+        """Stop the provider and record the ending, even if stopping is itself interrupted."""
+        decided = asyncio.get_running_loop().time()
+        stopped = False
+        try:
+            stopped = await self._stop(stream, pending)
+        finally:
+            try:
+                recorded = self._record(
+                    provider, request, run, status, started, decided, stopped, error, outcome
+                )
+            finally:
+                self._driving.discard(run.id)  # Without a record, the missing proof blocks.
+        return stopped, recorded
+
     def _record(
         self,
         provider: Provider,
@@ -506,7 +630,8 @@ class Dispatcher:
         observed = request.observed
         # The adapter times its own stop; the longer of the two measurements counts.
         cleanup_ms = max(int((now - decided) * 1000), int(observed.get("cleanup_ms", 0)))
-        confirmed = stopped and cleanup_ms <= self._cleanup_limit * 1000
+        # A stopped task is necessary but proves nothing: every opened sandbox needs proof.
+        confirmed = stopped and request.ledger.clean and cleanup_ms <= self._cleanup_limit * 1000
         facts: dict[str, str | int] = {
             key: value[:200] if isinstance(value, str) else value
             for key, value in observed.items()
@@ -520,8 +645,6 @@ class Dispatcher:
         else:
             facts["reason"] = status.value
         if not confirmed:
-            if getattr(provider, "requires_confirmation", False):
-                self._cleanup_failed = True
             self._store.record_unconfirmed_cleanup(run.id, facts)
             return None
         if self._is_open(run.id):
@@ -538,6 +661,8 @@ class Dispatcher:
                 status, error, outcome = RunStatus.FAILED, ErrorCode.PROTOCOL_ERROR, None
                 facts["reason"] = error.value
                 self._store.finish_run(run.id, status, error=error, facts=facts)
+        else:  # Ended elsewhere meanwhile, for example by cancelling its mission.
+            self._store.record_cleanup(run.id, facts)
         return status, error, outcome
 
     def _is_open(self, run_id: str) -> bool:

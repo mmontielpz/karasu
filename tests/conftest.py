@@ -1,3 +1,5 @@
+import os
+import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -16,10 +18,19 @@ from karusu.domain import (
     SessionKind,
     Workspace,
 )
+from karusu.providers import instance
 from karusu.storage import WorkspaceStore
 
 HUMAN = Actor(ActorKind.HUMAN, "owner")
 AGENT = Actor(ActorKind.AGENT, "agent")
+
+
+@pytest.fixture(autouse=True)
+def own_live_claim(monkeypatch: pytest.MonkeyPatch) -> str:
+    """Each test claims its own name, so it never contends with a running KARUSU."""
+    name = f"karusu-test-{os.getpid()}-{uuid.uuid4().hex}"
+    monkeypatch.setattr(instance, "DEFAULT_NAME", name)
+    return name
 
 
 def make_workspace(root: Path, name: str = "demo") -> Workspace:

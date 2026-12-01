@@ -2,7 +2,8 @@
 
 import json
 import sqlite3
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
+from dataclasses import dataclass
 
 from karusu.domain import (
     MAX_RUNS_PER_REVISION,
@@ -21,8 +22,18 @@ from karusu.domain import (
     TransitionError,
     Usage,
 )
+from karusu.domain.common import utc_now
 from karusu.storage import serialization as codec
 from karusu.storage.errors import ConflictError
+
+
+@dataclass(frozen=True, kw_only=True)
+class CleanupBlock:
+    """One run, or one readiness check, that forbids live runs."""
+
+    run_id: str = ""
+    event_id: str = ""
+    boot_id: str = ""  # Of the boot it happened in; empty if that was never recorded.
 
 
 class RunRecords:
@@ -162,41 +173,122 @@ class RunRecords:
         return self.finish_run(run_id, RunStatus.INTERRUPTED, actor=actor)
 
     def record_unconfirmed_cleanup(self, run_id: str, facts: Mapping[str, str | int]) -> None:
-        """An explicit cleanup failure. The run stays unfinished until a human abandons it."""
+        """An explicit cleanup failure. It is never rewritten, only followed by what is found.
+        The run stays unfinished until a human abandons it."""
+        self.record_cleanup(run_id, {**facts, "cleanup": "unconfirmed"})
+
+    def record_cleanup(self, run_id: str, facts: Mapping[str, str | int]) -> None:
         with self.transaction():
             run = self.get_run(run_id)
+            state = facts.get("cleanup", "unknown")
+            kind = EventKind.ERROR if state == "unconfirmed" else EventKind.ACTIVITY
+            attributes = {**facts, "run_id": run.id}
+            self._append_cleanup(kind, f"Provider cleanup {state}", attributes, run)
+
+    def record_unconfirmed_probe(self, provider: str, marker: str, boot_id: str) -> None:
+        """A readiness check, which belongs to no run, left processes unaccounted for."""
+        attributes = {"probe": marker, "provider": provider, "boot_id": boot_id}
+        self._append_cleanup(
+            EventKind.ERROR,
+            "Provider cleanup unconfirmed",
+            attributes | {"cleanup": "unconfirmed"},
+        )
+
+    def record_absence(self, block: CleanupBlock, *, method: str, boot_id: str) -> None:
+        """Absence established later. The cleanup recorded at the time stays as it was."""
+        found = {
+            "absence": "verified",
+            "absence_method": method,
+            "absence_at": utc_now().isoformat(),
+            "absence_boot_id": boot_id,
+        }
+        with self.transaction():
+            run = None
+            if block.run_id:
+                run = self.get_run(block.run_id)
+                found["run_id"] = run.id
+            else:
+                found["probe_event"] = block.event_id
+            self._append_cleanup(
+                EventKind.ACTIVITY, "Provider processes verified absent", found, run
+            )
+
+    def _append_cleanup(
+        self,
+        kind: EventKind,
+        summary: str,
+        attributes: dict[str, str | int],
+        run: ProviderRun | None = None,
+    ) -> None:
+        with self.transaction():
             self._append_event(
                 ExecutionEvent(
                     workspace_id=self.workspace.id,
-                    kind=EventKind.ERROR,
-                    summary="Provider cleanup unconfirmed",
-                    session_id=run.session_id,
-                    mission_id=run.mission_id,
-                    attributes={**facts, "run_id": run.id, "cleanup": "unconfirmed"},
+                    kind=kind,
+                    summary=summary,
+                    session_id=run.session_id if run else None,
+                    mission_id=run.mission_id if run else None,
+                    attributes=attributes,
                 )
             )
 
+    def _record_attributes(self) -> list[tuple[str, dict]]:
+        rows = self._db.execute(
+            "SELECT id, attributes FROM events WHERE kind IN (?, ?, ?, ?) ORDER BY sequence",
+            (
+                EventKind.RUN_STARTED.value,
+                EventKind.RUN_FINISHED.value,
+                EventKind.ERROR.value,
+                EventKind.ACTIVITY.value,
+            ),
+        ).fetchall()
+        return [(row["id"], json.loads(row["attributes"])) for row in rows]
+
     def run_facts(self) -> dict[str, dict[str, str | int]]:
         """Everything recorded about each run, merged from its events in order."""
-        rows = self._db.execute(
-            "SELECT attributes FROM events WHERE kind IN (?, ?, ?) ORDER BY sequence",
-            (EventKind.RUN_STARTED.value, EventKind.RUN_FINISHED.value, EventKind.ERROR.value),
-        ).fetchall()
         found: dict[str, dict[str, str | int]] = {}
-        for row in rows:
-            attributes = json.loads(row["attributes"])
+        for _, attributes in self._record_attributes():
             if "run_id" in attributes:
                 found.setdefault(attributes["run_id"], {}).update(attributes)
         return found
 
-    def unconfirmed_cleanups(self) -> tuple[str, ...]:
-        """Unfinished runs whose processes were not confirmed gone."""
+    def cleanup_blocks(
+        self, live_providers: Collection[str] = (), *, driving: Collection[str] = ()
+    ) -> tuple[CleanupBlock, ...]:
+        """Everything whose processes are not established to be gone.
+
+        A run blocks if its cleanup was recorded as unconfirmed, or if it was live and has no
+        proof: unfinished, or confirmed by a person yet never proved clean. A finished live run
+        saved before confirmations existed stays unknown without blocking. A readiness check
+        blocks if recorded as unconfirmed. Only a recorded verification of absence lifts either.
+        """
+        events = self._record_attributes()
         facts = self.run_facts()
-        return tuple(
-            run.id
-            for run in self.list_runs()
-            if run.finished_at is None and facts.get(run.id, {}).get("cleanup") == "unconfirmed"
-        )
+        blocks = []
+        for run in self.list_runs():
+            known = facts.get(run.id, {})
+            if run.id in driving or known.get("absence") == "verified":
+                continue
+            confirmed = "confirmation" in known
+            unproved = (
+                (confirmed or run.provider in live_providers)
+                and known.get("cleanup") != "confirmed"
+                and (run.finished_at is None or confirmed)
+            )
+            if known.get("cleanup") == "unconfirmed" or unproved:
+                boot = str(known.get("boot_id", ""))
+                blocks.append(CleanupBlock(run_id=run.id, boot_id=boot))
+        lifted = {a["probe_event"] for _, a in events if "probe_event" in a}
+        blocks += [
+            CleanupBlock(event_id=event, boot_id=str(a.get("boot_id", "")))
+            for event, a in events
+            if "probe" in a and event not in lifted
+        ]
+        return tuple(blocks)
+
+    def unconfirmed_cleanups(self) -> tuple[str, ...]:
+        """Runs recorded as unconfirmed, or confirmed live runs never proved clean."""
+        return tuple(block.run_id for block in self.cleanup_blocks() if block.run_id)
 
     def get_run(self, run_id: str) -> ProviderRun:
         return self._run(self._one("SELECT * FROM runs WHERE id = ?", run_id))

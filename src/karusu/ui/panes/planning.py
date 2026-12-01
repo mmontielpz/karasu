@@ -24,10 +24,7 @@ from karusu.ui.panes.base import Pane
 from karusu.ui.text import clean, one_line
 from karusu.ui.timeline import Composer, RequestCard
 
-UNCONFIRMED_SHORT = (
-    "Cleanup not confirmed: live requests are blocked. Check your processes, abandon the "
-    "request (Ctrl+T), then restart KARUSU."
-)
+UNCONFIRMED_SHORT = "Cleanup not confirmed: live requests are blocked. Ctrl+T checks processes."
 
 EMPTY = "Describe a task below. Enter sends it. The conversation stays on this machine."
 
@@ -194,7 +191,12 @@ class PlanningPane(Pane):
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool:
         busy = self.controller.planning_busy
         if action == "stop":
-            return busy or self.controller.unfinished_planning_run() is not None
+            controller = self.controller
+            return (
+                busy
+                or controller.cleanup_blocked
+                or controller.unfinished_planning_run() is not None
+            )
         if action == "send":
             return not busy
         if action == "planner":
@@ -239,11 +241,24 @@ class PlanningPane(Pane):
         self.attempt(self.controller.next_planner)
 
     def action_stop(self) -> None:
-        stale = self.controller.unfinished_planning_run()
-        if stale is None:
+        if self.controller.planning_busy:
             self.controller.stop_planning()
-        else:
+        elif self.controller.cleanup_blocked:
+            self.attempt(self._check_processes)
+        elif stale := self.controller.unfinished_planning_run():
             self.attempt(lambda: self.controller.abandon_run(stale.id))
+
+    def _check_processes(self) -> None:
+        result = self.controller.verify_cleanup()
+        if result.unknown:
+            said = "Processes could not be examined. Live requests stay blocked."
+        elif result.found:
+            listed = " ".join(map(str, result.found[:8]))
+            said = f"Still running: PID {listed}. Live requests stay blocked."
+        else:
+            said = "No KARUSU sandbox process found. The block is lifted."
+        severity = "warning" if result.remaining else "information"
+        self.app.notify(said, severity=severity, markup=False)
 
     def action_record(self) -> None:
         draft = self.query_one("#message", Composer).text.strip()

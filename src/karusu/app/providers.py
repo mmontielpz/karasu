@@ -20,6 +20,7 @@ class Planner:
     disclosure: str = ""  # What leaves this machine with a request, shown before sending.
 
 
+LIVE_PROVIDERS = (claude_code.PROVIDER_ID,)  # Whether registered now or not.
 _LABELS = {SIMULATED_PROVIDER_ID: "Simulated planner", claude_code.PROVIDER_ID: "Claude Code"}
 
 

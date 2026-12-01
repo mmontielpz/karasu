@@ -38,7 +38,7 @@ REASONS = {
 }
 UNCONFIRMED = (
     "Cleanup NOT confirmed: a provider process may still run. Live requests are blocked. "
-    "Check your processes, then abandon this request (Ctrl+T)."
+    "Ctrl+T in Planning checks processes."
 )
 
 

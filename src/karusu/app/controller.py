@@ -21,6 +21,7 @@ from karusu.app.location import (
     workspace_directory,
 )
 from karusu.app.providers import (
+    LIVE_PROVIDERS,
     SIMULATED_PLANNER,
     Planner,
     ProviderReport,
@@ -30,7 +31,14 @@ from karusu.app.providers import (
 )
 from karusu.app.status import Action, MissionSituation, assess, latest_run
 from karusu.app.timeline import REASONS, UNCONFIRMED, Entry, planning_timeline
-from karusu.dispatch import Confirmation, Dispatcher, RunResult, StreamEvent, StreamEventKind
+from karusu.dispatch import (
+    Confirmation,
+    Dispatcher,
+    RunResult,
+    StreamEvent,
+    StreamEventKind,
+    Verification,
+)
 from karusu.domain import (
     MAX_MESSAGE_CHARS,
     RETIRED_STATUSES,
@@ -60,6 +68,7 @@ from karusu.domain import (
 )
 from karusu.environment import EnvironmentReport, inspect_environment
 from karusu.providers import Provider, ProviderError
+from karusu.providers.instance import LiveInstance
 from karusu.providers.simulated import SIMULATED_PROVIDER_ID, Scenario, SimulatedProvider
 from karusu.repository import RepositoryError, RepositorySnapshot, find_root, inspect
 from karusu.storage import StorageError, WorkspaceStore, describe_document, document_is_current
@@ -125,7 +134,14 @@ class WorkspaceController:
         self.provider = provider or SimulatedProvider()
         if self.preferences.scenario in {scenario.value for scenario in Scenario}:
             self.provider.scenario = Scenario(self.preferences.scenario)
-        self._dispatcher = Dispatcher(store, [self.provider, *([live[0]] if live else [])])
+        self._instance = LiveInstance()
+        self._claimed = False  # Held from choosing the live planner until closing.
+        self._dispatcher = Dispatcher(
+            store,
+            [self.provider, *([live[0]] if live else [])],
+            live_providers=LIVE_PROVIDERS,
+            exclusion=self._instance,
+        )
         self.planners = (SIMULATED_PLANNER, *([live[1]] if live else []))
         self.planner = SIMULATED_PLANNER  # Live use is always chosen by the person.
         self.planner_readiness = ""
@@ -315,6 +331,7 @@ class WorkspaceController:
             self.planner_ready, self.planner_readiness = True, ""
             self._changed()
             return None
+        self._claimed = self._claimed or self._instance.acquire()
         self.planner_ready, self.planner_readiness = False, "Checking readiness…"
         chosen = self.planner
 
@@ -417,7 +434,11 @@ class WorkspaceController:
                 self._notice(self.planning_outcome, "warning")
             return result
         except ProviderError as error:
-            self.planning_outcome = f"Not started: {REASONS.get(error.code.value, error)}"
+            self.planning_outcome = (
+                UNCONFIRMED
+                if self.cleanup_blocked
+                else f"Not started: {REASONS.get(error.code.value, error)}"
+            )
             raise
         finally:
             self.planning_partial = ""
@@ -568,8 +589,16 @@ class WorkspaceController:
     def abandon_run(self, run_id: str) -> None:
         if self.live and self.live.run_id == run_id:
             raise ValidationError("this run is live; stop it instead")
-        self.store.abandon_run(run_id, HUMAN)
+        self._dispatcher.abandon(run_id, HUMAN)
         self._changed()
+
+    def verify_cleanup(self) -> Verification:
+        """The person's request to look for the processes behind a block on live runs."""
+        if self.planning_busy or self.execution_busy:
+            raise ValidationError("wait for the current run to end")
+        found = self._dispatcher.verify_absence()
+        self._changed()
+        return found
 
     def execution_view(self) -> ExecutionView:
         mission = self.selected_mission()
@@ -795,7 +824,8 @@ class WorkspaceController:
         self.stop_run()
         if self._checking is not None:
             self._checking.cancel()
-        tasks = {t for t in (self._planning_task, self._execution_task) if t and not t.done()}
+        started = (self._planning_task, self._execution_task, self._checking)
+        tasks = {t for t in started if t and not t.done()}
         if tasks:
             _, pending = await asyncio.wait(tasks, timeout=SHUTDOWN_SECONDS)
             for task in pending:
@@ -814,5 +844,7 @@ class WorkspaceController:
         self._closed = True
         self._listeners.clear()
         self.store.close()
+        if self._claimed:
+            self._instance.release()
         if self._lock is not None:
             self._lock.release()

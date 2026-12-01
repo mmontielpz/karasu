@@ -282,9 +282,11 @@ def test_an_unconfirmed_cleanup_stays_visible_and_blocks_until_resolved(bench: B
         assert "Cleanup NOT confirmed" in screen.card_text(card)
         assert "Completed" not in screen.card_text(card)
         assert "blocked" in screen.text("#planning-status")
+        await screen.press("ctrl+t")  # Looks for processes; only that lifts the block.
+        assert not screen.controller.cleanup_blocked
+        assert screen.controller.store.list_runs()[-1].status is RunStatus.RUNNING
         await screen.press("ctrl+t")
         assert screen.controller.store.list_runs()[-1].status is RunStatus.INTERRUPTED
-        assert not screen.controller.cleanup_blocked
         assert "cleanup unconfirmed" in screen.card_text(screen.cards[-1])
 
     drive(bench, scenario, live=False)

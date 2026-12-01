@@ -21,6 +21,7 @@ import signal
 import stat
 import sys
 import tempfile
+import time
 from collections.abc import AsyncGenerator, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import replace
@@ -33,6 +34,7 @@ from karusu.providers.contract import (
     AuthState,
     Availability,
     Capability,
+    CleanupLedger,
     ProviderError,
     ProviderEvent,
     ProviderOutcome,
@@ -42,7 +44,7 @@ from karusu.providers.contract import (
 )
 from karusu.providers.planning import FORMAT_INSTRUCTION, check_plan
 from karusu.providers.process import ProcessTree
-from karusu.providers.residents import residents
+from karusu.providers.residents import PROBE_PREFIX, RUN_PREFIX, residents
 
 PROVIDER_ID = "claude-code"
 DISPLAY_NAME = "Claude Code"
@@ -159,18 +161,42 @@ def build_arguments() -> list[str]:
     return arguments
 
 
-async def confirm_gone(marker: str, seconds: float = _CONFIRM_SECONDS) -> None:
-    """Look again, independently of the process tree. Anything found is killed and, if it is
-    still there at the deadline, the stop is unconfirmed."""
-    loop = asyncio.get_running_loop()
-    deadline = loop.time() + seconds
-    while found := residents(marker):
-        if loop.time() >= deadline:
-            raise StopUnconfirmed("provider processes are still present")
+def confirm_gone(marker: str, seconds: float = _CONFIRM_SECONDS) -> None:
+    """Look again, independently of the process tree. Anything found is killed; unless a look
+    finds nothing before the deadline, the stop is unconfirmed.
+
+    Synchronous on purpose: it holds the event loop for as long as it takes, so no
+    cancellation, timeout or shutdown can land inside it. Returning is the only proof.
+    """
+    deadline = time.monotonic() + seconds
+    while True:
+        try:
+            found = residents(marker)
+        except OSError as error:
+            raise StopUnconfirmed("provider processes could not be examined", marker) from error
+        if not found:
+            return
+        if time.monotonic() >= deadline:
+            raise StopUnconfirmed("provider processes are still present", marker)
         for pid in found:
             with suppress(ProcessLookupError, PermissionError):
                 os.kill(pid, signal.SIGKILL)
-        await asyncio.sleep(0.01)
+        time.sleep(0.01)
+
+
+async def _end(tree: ProcessTree | None, marker: str, ledger: CleanupLedger) -> None:
+    """Take a sandbox down and prove it empty, or leave it unproved."""
+    sound = True
+    try:
+        if tree is not None:
+            await tree.terminate()
+    except StopUnconfirmed as error:
+        sound = False
+        raise StopUnconfirmed(str(error), marker) from error
+    finally:
+        confirm_gone(marker)  # Runs however `terminate` ended, including cancellation.
+        if sound:
+            ledger.proved(marker)
 
 
 def configuration_digest() -> str:
@@ -246,11 +272,13 @@ class ClaudeCodeProvider:
         try:
             executable, _ = await self._admit()
             version = await self._check_cli(executable)
+            auth = await self._auth_state(executable)
+        except StopUnconfirmed:
+            raise  # A cleanup failure is never reported as mere unavailability.
         except ProviderError as error:
             return ProviderStatus(
                 provider=PROVIDER_ID, availability=Availability.UNAVAILABLE, detail=str(error)
             )
-        auth = await self._auth_state(executable)
         ready = auth is AuthState.AUTHENTICATED
         return ProviderStatus(
             provider=PROVIDER_ID,
@@ -281,12 +309,13 @@ class ClaudeCodeProvider:
         executable, observed["binary_sha256"] = await self._admit()
         if Path(request.workspace_root).resolve() != self._repository:
             raise ProviderError(ErrorCode.UNAVAILABLE, "the request is for another repository")
-        await self._check_cli(executable)  # Again: the CLI may have changed since `status`.
-        if await self._auth_state(executable) is not AuthState.AUTHENTICATED:
+        ledger = request.ledger
+        await self._check_cli(executable, ledger)  # Again: it may have changed since `status`.
+        if await self._auth_state(executable, ledger) is not AuthState.AUTHENTICATED:
             raise ProviderError(ErrorCode.UNAUTHENTICATED, "no subscription sign-in")
         parser = StreamParser()
         # Only this run's own temporary directory is created and removed here.
-        with tempfile.TemporaryDirectory(prefix="karusu-run-") as base:
+        with tempfile.TemporaryDirectory(prefix=RUN_PREFIX) as base:
             work, relay_directory = Path(base) / "work", Path(base) / "relay"
             work.mkdir()
             relay_directory.mkdir()
@@ -303,6 +332,7 @@ class ClaudeCodeProvider:
                     work=work,
                     relay=relay_directory,
                 )
+                ledger.opening(Path(base).name)  # Before anything can start in it.
                 try:
                     tree = await ProcessTree.spawn(
                         argv,
@@ -373,15 +403,11 @@ class ClaudeCodeProvider:
                 for task in tasks:
                     task.cancel()
                 try:
-                    if tree is not None:
-                        await tree.terminate()  # First: nothing may delay or skip it.
+                    await _end(tree, Path(base).name, ledger)  # First: nothing may skip it.
                     await asyncio.gather(*tasks, return_exceptions=True)
                 finally:
-                    try:
-                        await confirm_gone(Path(base).name)
-                    finally:
-                        relay.close()  # Even when processes could not be confirmed stopped.
-                        observed["cleanup_ms"] = int((loop.time() - decided) * 1000)
+                    relay.close()  # Even when processes could not be confirmed stopped.
+                    observed["cleanup_ms"] = int((loop.time() - decided) * 1000)
         yield outcome  # Only once no process remains.
 
     async def _admit(self) -> tuple[Path, str]:
@@ -471,9 +497,9 @@ class ClaudeCodeProvider:
                 refuse, "the sign-in directory must be yours, mode 0700, and dedicated"
             )
 
-    async def _check_cli(self, executable: Path) -> str:
+    async def _check_cli(self, executable: Path, ledger: CleanupLedger | None = None) -> str:
         """The version must be a verified one and its help must list every flag used."""
-        output = await self._probe(executable, "--version")
+        output = await self._probe(executable, "--version", ledger=ledger)
         match = re.match(r"(\d+\.\d+\.\d+) \(Claude Code\)", output)
         if match is None:
             raise ProviderError(ErrorCode.UNSUPPORTED_CAPABILITY, "unrecognised CLI version")
@@ -482,7 +508,7 @@ class ClaudeCodeProvider:
             raise ProviderError(
                 ErrorCode.UNSUPPORTED_CAPABILITY, f"version {version} is not verified"
             )
-        usage = await self._probe(executable, "--help")
+        usage = await self._probe(executable, "--help", ledger=ledger)
         missing = [
             flag for flag in REQUIRED_FLAGS if not re.search(rf"(?<![\w-]){flag}(?![\w-])", usage)
         ]
@@ -497,24 +523,33 @@ class ClaudeCodeProvider:
             )
         return version
 
-    async def _auth_state(self, executable: Path) -> AuthState:
+    async def _auth_state(self, executable: Path, ledger: CleanupLedger | None = None) -> AuthState:
         """Three fields of the CLI's own report; identity fields are dropped immediately."""
         try:
-            report = json.loads(await self._probe(executable, "auth", "status", "--json"))
+            report = json.loads(
+                await self._probe(executable, "auth", "status", "--json", ledger=ledger)
+            )
             logged_in = report.get("loggedIn")
             native = (report.get("authMethod"), report.get("apiProvider")) == (
                 "claude.ai",
                 "firstParty",
             )
+        except StopUnconfirmed:
+            raise
         except (ProviderError, ValueError, AttributeError, RecursionError):
             return AuthState.UNKNOWN
         if logged_in is True and native:
             return AuthState.AUTHENTICATED
         return AuthState.UNAUTHENTICATED if logged_in in (True, False) else AuthState.UNKNOWN
 
-    async def _probe(self, executable: Path, *arguments: str) -> str:
+    async def _probe(
+        self, executable: Path, *arguments: str, ledger: CleanupLedger | None = None
+    ) -> str:
         """Run an informational command in an empty directory and return its output."""
-        with tempfile.TemporaryDirectory(prefix="karusu-probe-") as directory:
+        ledger = ledger or CleanupLedger()  # A failure is raised either way.
+        with tempfile.TemporaryDirectory(prefix=PROBE_PREFIX) as directory:
+            marker = Path(directory).name
+            ledger.opening(marker)
             try:
                 tree = await ProcessTree.spawn(
                     self._command(
@@ -530,6 +565,8 @@ class ClaudeCodeProvider:
                     **self._graces,
                 )
             except OSError as error:
+                confirm_gone(marker)
+                ledger.proved(marker)
                 raise ProviderError(ErrorCode.UNAVAILABLE, "the CLI could not run") from error
             errors = asyncio.create_task(_discard(tree.process.stderr))
             try:
@@ -545,7 +582,8 @@ class ClaudeCodeProvider:
                 raise ProviderError(ErrorCode.UNAVAILABLE, "the CLI did not answer") from error
             finally:
                 errors.cancel()
-                await tree.terminate()  # `StopUnconfirmed` must reach the dispatcher as itself.
-                await asyncio.gather(errors, return_exceptions=True)
-                await confirm_gone(Path(directory).name)
+                try:
+                    await _end(tree, marker, ledger)  # `StopUnconfirmed` reaches the caller.
+                finally:
+                    await asyncio.gather(errors, return_exceptions=True)
         return output.decode("utf-8", errors="replace")
