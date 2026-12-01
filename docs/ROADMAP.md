@@ -50,11 +50,14 @@ KARUSU-010 evidence, and its limits:
 | Mission | Scope | Status |
 | --- | --- | --- |
 | AI-SDLC-LITE-MULTIPROVIDER-QUALIFICATION-001 | Codex CLI and AGY as external engineering providers ([results](handoff/ENGINEERING-PROVIDERS.md)) | Overall **PARTIAL**: Codex PASS within scope; AGY PARTIAL pending paid-credit control. Checkpoint `7689c0b` accepted 2026-12-01 as evidence and roadmap record, not as mission PASS |
-| KARUSU-PROFESSIONAL-FOUNDATION-001 | Next repository milestone: repository governance, GitHub Flow, engineering quality, OSS readiness, branding, official website, product documentation and architecture. Includes the 2026-12-01 roadmap updates | Roadmap updates drafted; remaining work needs its Gate 1. Authorizes no publication (Milestone D) |
+| KARUSU-PROFESSIONAL-FOUNDATION-001 | Repository governance, GitHub Flow, engineering quality, OSS readiness, branding, website preview, product documentation and architecture | Gate 1 approved 2026-12-01; results are on its pull request; Gate 2 pending. Authorizes no publication |
 
 ## Adoption milestones
 
 Operational readiness, early adoption and autonomy confidence are separate. None is reached.
+Where the tables under [Proposed sequence](#proposed-sequence) differ, the newest dated
+direction governs: continuity priority and resource management, then the approved direction;
+older tables are history.
 
 ## Owner decisions on provider integration
 
@@ -116,8 +119,10 @@ Scheduled after the owner's acceptance of the Operational MVP (Milestone A) **an
 initial TAKO pilot (Milestone B), by owner decision of 2026-12-01 UTC. It reuses the
 publication practices of AI-SDLC Lite and TAKO and covers the website, branding,
 documentation, licensing, repository governance, distribution and an experimental release.
-Nothing of it is started or authorized; B-35 and the pending license, artwork and history
-decisions are its prerequisites.
+Publication is not started or authorized; B-35 and the pending license, artwork and history
+decisions are its prerequisites. KARUSU-PROFESSIONAL-FOUNDATION-001 (owner, 2026-12-01)
+**prepares** governance, readiness, branding and a website preview ahead of it, without
+publishing anything.
 
 ## Proposed sequence
 
@@ -453,17 +458,16 @@ alignment mission; F-15 (provenance baseline behind) appears addressed by KARUSU
 
 ### Owner decisions pending
 
-- Disable or allow AGY paid AI credits; whether to finish its qualification.
-- Relation of Foundation website and OSS preparation to Milestone D publication.
-- Authorize Apache-2.0, or choose another license.
-- Authorize paid live qualification, with a budget.
-- Destination and authorization for a backup of the unpushed commits; any push.
-- Rights and license for the generated artwork, including whether a private push is allowed;
-  obtain vector originals.
-- Review reuse manifest entries before any publication.
-- Authorize extraction of specific reuse candidates, or require reimplementation.
-- GitHub governance: CI, branch protection and the rest of 008B.
-- KARUSU-008 acceptance.
+| Decision | State |
+| --- | --- |
+| License | Apache-2.0 is the preferred candidate (2026-12-01). No `LICENSE` and no distribution until intellectual property and artwork rights are resolved |
+| Artwork | Private repository upload approved; copyright, license and public distribution undetermined; vector originals outstanding |
+| Publication | [Milestone D](#milestone-d-professional-open-source-publication). Foundation prepares material and publishes nothing |
+| GitHub governance | CI and pull requests in use. `main` protection needs a paid plan or public visibility; no settings change authorized |
+| Reuse | Review reuse manifest entries before publication; each extraction needs authorization |
+| AGY | Disable or allow paid AI credits; whether to finish its qualification |
+| Acceptance | KARUSU-008 remains pending |
+| Superseded draft | Whether to close PR #1 |
 
 Open designs remain for enforcing `allowed_paths` (B-07, B-12), authenticating a human actor
 (B-14) and Windows support (B-36).
