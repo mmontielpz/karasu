@@ -97,6 +97,17 @@ They are opaque raster crops on a dark background, at the resolution of the refe
 are no vector originals. The board labels the app icon 256×256; no such original was supplied.
 In the terminal the wordmark is text: `< KARUSU >`, brackets in `accent`.
 
+### Brand usage
+
+- Name: **KARUSU**; the terminal and web wordmark is `< KARUSU >`.
+- Line: **Your Agentic Development Workspace.** Supporting line: **Focus on what to build.
+  KARUSU handles how.**
+- State implemented capabilities separately from objectives. Use **Provider-Agnostic**.
+- Dark Obsidian Rose only; accent for focus and the primary action. Keep pixel art unsmoothed.
+- No public use of the artwork until its rights are resolved
+  ([provenance](ASSET_PROVENANCE.md)). The [website preview](../../website/README.md) copies
+  `assets/` at build time.
+
 ## Mascot
 
 The KARUSU raven: side profile facing right, dark plumage with a swept crest, metallic gray

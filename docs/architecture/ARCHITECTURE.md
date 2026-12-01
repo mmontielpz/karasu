@@ -5,7 +5,8 @@ boundaries. Rationale is in [ADR-001](ADR-001-MVP-FOUNDATION.md),
 [ADR-002](ADR-002-DOMAIN-AND-PERSISTENCE.md), [ADR-003](ADR-003-PROVIDER-FOUNDATION.md),
 [ADR-004](ADR-004-CLAUDE-CODE-PLANNING.md), [ADR-005](ADR-005-VISUAL-IDENTITY.md),
 [ADR-006](ADR-006-CANONICAL-BRANDING.md),
-[ADR-007](ADR-007-WORKSPACE.md) and [ADR-008](ADR-008-GOVERNED-ATTEMPT.md).
+[ADR-007](ADR-007-WORKSPACE.md), [ADR-008](ADR-008-GOVERNED-ATTEMPT.md) and
+[ADR-009](ADR-009-PROVIDER-AGNOSTIC-RESOURCE-MANAGEMENT.md) (proposed).
 
 ## Implemented
 
@@ -45,8 +46,14 @@ CLI ──> UI ──> App ──> Dispatch ──> Storage ──> Domain
 
 | Area | Owns | Must not |
 | --- | --- | --- |
-| Live adapters | Vendor tools behind the provider contract, registered only when qualified | Leak vendor types outward |
+| Live adapters | Vendor tools behind the provider contract, registered only when qualified; Codex next, then AGY | Leak vendor types outward |
+| Invisible Intelligence Management | Context, session, usage and quota handling, as extensions of the contract, run facts and dispatch | Become a second dispatch path, widen authority or report unmeasured values |
 | Integrated terminal | Command execution with its own permission design | Share the read-only inspector's path |
+
+## Outside the package
+
+`website/` is an undeployed Astro/Starlight preview with its own dependencies; the Python
+package neither imports nor ships it. `.github/` holds CI and the secret screen.
 
 ## Invariants
 

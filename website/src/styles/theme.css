@@ -1,0 +1,28 @@
+/* Obsidian Rose. Values come from docs/product/DESIGN_SYSTEM.md; a test keeps them equal. */
+:root {
+  --sl-color-black: #0a0e14;
+  --sl-color-gray-6: #111827;
+  --sl-color-gray-5: #1f2937;
+  --sl-color-gray-4: #334155;
+  --sl-color-gray-3: #94a3b8;
+  --sl-color-gray-2: #94a3b8;
+  --sl-color-gray-1: #e6edf3;
+  --sl-color-white: #e6edf3;
+  --sl-color-text: #e6edf3;
+  --sl-color-accent: #ff4d9a;
+  --sl-color-accent-high: #ff4d9a;
+  --sl-color-accent-low: #1f2937;
+  --sl-color-text-accent: #ff4d9a;
+  --sl-color-text-invert: #0a0e14;
+  --sl-color-bg: #0a0e14;
+  --sl-color-bg-nav: #111827;
+  --sl-color-bg-sidebar: #111827;
+  --sl-color-hairline: #334155;
+  --sl-font: Inter, system-ui, sans-serif;
+  --sl-font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+.hero img {
+  image-rendering: pixelated;
+  max-width: 16rem;
+  margin-inline: auto;
+}

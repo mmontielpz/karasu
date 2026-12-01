@@ -23,6 +23,7 @@ authorized scope. Direction, capability generations (G0–G7) and autonomy level
 | KARUSU-009, narrowed | Live qualification of Claude Code: subscription sign-in, planning without tools, in an external harness ([evidence](product/PROVIDERS.md#qualification-evidence)) | Accepted 2026-12-01 UTC within that scope |
 | KARUSU-010, slice 1 | Offline verified attempt ([ADR-008](architecture/ADR-008-GOVERNED-ATTEMPT.md); local commit `9298f8e`) | Accepted 2026-11-30 for the **bounded offline proof of concept only** |
 | KARUSU-010 | Tool-free live planning in the workspace with single-use confirmation and proven cleanup; merged as `dc268ab` from accepted `05527e0` (PR #2) | Accepted 2026-12-01, within the scope below |
+| KARUSU-PRODUCT-REQUIREMENTS-001 | Conversation-first requirements DX-21 to DX-30 (`cdd6c85`, merged `1eeb784`) | Accepted 2026-12-01 |
 
 The slice 1 review was made by a separate session of the same model, not by an independent
 human; an earlier review by another agent ended incomplete. Its acceptance covers no live
@@ -48,11 +49,15 @@ KARUSU-010 evidence, and its limits:
 
 | Mission | Scope | Status |
 | --- | --- | --- |
-| KARUSU-PRODUCT-REQUIREMENTS-001 | Record owner product requirements in this roadmap; documentation only | Authorized 2026-12-01; acceptance pending |
+| AI-SDLC-LITE-MULTIPROVIDER-QUALIFICATION-001 | Codex CLI and AGY as external engineering providers ([results](handoff/ENGINEERING-PROVIDERS.md)) | Overall **PARTIAL**: Codex PASS within scope; AGY PARTIAL pending paid-credit control. Checkpoint `7689c0b` accepted 2026-12-01 as evidence and roadmap record, not as mission PASS |
+| KARUSU-PROFESSIONAL-FOUNDATION-001 | Repository governance, GitHub Flow, engineering quality, OSS readiness, branding, website preview, product documentation and architecture | Gate 1 approved 2026-12-01; results are on its pull request; Gate 2 pending. Authorizes no publication |
 
 ## Adoption milestones
 
 Operational readiness, early adoption and autonomy confidence are separate. None is reached.
+Where the tables under [Proposed sequence](#proposed-sequence) differ, the newest dated
+direction governs: continuity priority and resource management, then the approved direction;
+older tables are history.
 
 ## Owner decisions on provider integration
 
@@ -66,7 +71,8 @@ Operational readiness, early adoption and autonomy confidence are separate. None
 
 ### Milestone A: operational MVP
 
-One successful governed live Claude Code mission in a disposable repository, with:
+The autonomy target is **L3, Autonomous Engineering**; Milestone C holds the confidence
+criteria. One successful governed live Claude Code mission in a disposable repository, with:
 
 - enforced execution boundaries;
 - Gate 1 and Gate 2 integrity;
@@ -74,6 +80,7 @@ One successful governed live Claude Code mission in a disposable repository, wit
 - persisted results and evidence;
 - safe process cancellation and recovery;
 - an explicit provider commit policy;
+- minimum sufficient [resource management](#invisible-intelligence-management);
 - no unresolved critical live-execution blocker.
 
 ### Milestone B: TAKO early adoption
@@ -112,8 +119,10 @@ Scheduled after the owner's acceptance of the Operational MVP (Milestone A) **an
 initial TAKO pilot (Milestone B), by owner decision of 2026-12-01 UTC. It reuses the
 publication practices of AI-SDLC Lite and TAKO and covers the website, branding,
 documentation, licensing, repository governance, distribution and an experimental release.
-Nothing of it is started or authorized; B-35 and the pending license, artwork and history
-decisions are its prerequisites.
+Publication is not started or authorized; B-35 and the pending license, artwork and history
+decisions are its prerequisites. KARUSU-PROFESSIONAL-FOUNDATION-001 (owner, 2026-12-01)
+**prepares** governance, readiness, branding and a website preview ahead of it, without
+publishing anything.
 
 ## Proposed sequence
 
@@ -129,9 +138,73 @@ Missions group related backlog entries. Each needs its own authorization.
 
 KARUSU-013 (UX and visual refinement) follows observed developer experience needs.
 
+The continuity priority below reorders provider work in this older table.
+
 Standing conditions: AI-SDLC Lite stays frozen except for separately authorized critical
 corrections. A provider version is a compatibility condition; supported versions are widened
 only with recorded evidence.
+
+### Engineering continuity priority (owner, 2026-12-01)
+
+Work must continue when any commercial provider exhausts its quota. Two roles are kept apart:
+
+| Role | Meaning | Today |
+| --- | --- | --- |
+| **External engineering provider** | A coding agent used to *build* KARUSU, outside the product, under [AGENTS.md](../AGENTS.md) and AI-SDLC Lite | Claude Code in use; Codex CLI and AGY [narrowly qualified or partial](handoff/ENGINEERING-PROVIDERS.md) |
+| **Runtime provider** | A provider KARUSU itself *orchestrates* through an adapter | Claude Code planning only; simulated and test providers |
+
+Qualifying one role qualifies nothing in the other. Both use only native interfaces and
+native sign-in: no API keys or direct commercial APIs.
+
+| Order | Step | Entries | Done when |
+| --- | --- | --- | --- |
+| A | Qualify AI-SDLC Lite dev2 with Codex CLI and AGY as external providers, so AGY can develop KARUSU under the same governance. May precede B when continuity requires it | B-60 | Per provider and version: instructions and Skill load, both gates are respected, one bounded change is verified, and a handoff from another provider is continued. Unmet items are recorded |
+| B | **Professional Engineering Foundation**, the next repository milestone (scope in [Current](#current)). Preparation only: publication stays Milestone D | KARUSU-PROFESSIONAL-FOUNDATION-001 | Its Gate 1 sets the criteria |
+| C | Native Codex CLI runtime adapter, **before governed write execution and the Operational MVP** | B-34, B-45, B-54 | Qualified for an exact build and use, on the existing provider contract, dispatch, confirmation and cleanup proof |
+| D | Qualify, then implement, the AGY runtime adapter | B-34 | As C |
+
+Across A to D:
+
+- **Continuity (B-61):** the repository and recorded state are enough to resume with another
+  provider. No chat history or provider session is required.
+- **Context, tokens and quota:** [Invisible Intelligence Management](#invisible-intelligence-management).
+- **Switching and fallback:** only a person's choice, or a fallback to a provider they
+  authorized beforehand. Authorization, consent and qualification never carry from one
+  provider to another, and each provider gets its own disclosure before anything is sent.
+- No new orchestration framework. AI-SDLC Lite stays frozen except for separately authorized
+  corrections.
+
+Owner decision of 2026-12-01: C precedes governed write execution (stage 4) and the
+Operational MVP. This is an order of work; Milestone A's mission itself still uses Claude
+Code. Each step needs its own authorization.
+
+### Invisible Intelligence Management
+
+Owner direction of 2026-12-01 UTC (resource management), informed by Claude Code's usage reports
+([ADR-009](architecture/ADR-009-PROVIDER-AGNOSTIC-RESOURCE-MANAGEMENT.md)). **The person
+manages no `/clear`, context window, token budget, provider command or session transition.**
+The conversation they see is continuous; provider sessions are internal and replaceable. This
+is a target: today each request stands alone (B-46).
+
+| Capability | Entries | Horizon |
+| --- | --- | --- |
+| Record complete measured usage: tokens, cache reads and writes, cost estimates labelled as estimates, skill and subagent overhead where reported | B-54, B-45, DX-30 | **Basic** |
+| Provider usage monitoring and quota awareness: session and weekly consumption, reset times, usage credits | B-62 | **Basic** |
+| Spending preferences; paid usage is never enabled automatically | B-62, DX-22 | **Basic** |
+| Context lifecycle: growth, session renewal and compact handoffs, without manual commands | DX-29, B-46, B-61 | **Basic** |
+| Continuous conversation independent of provider sessions | DX-23, B-46 | **Basic** |
+| Authorized provider fallback | B-61 | Needs a second qualified runtime provider (step C) |
+| Cache-aware context and recaching optimization; token and cost optimization | B-54, DX-30 | Advanced, deferred |
+| Minimum sufficient intelligence selection and routing | B-40 | Advanced, deferred |
+
+**Minimum sufficient resource management is mandatory for Milestone A** (owner, 2026-12-01):
+the **Basic** rows, as far as a qualified native interface exposes them. Their exact
+acceptance criteria are set at Gate 1; the Basic and Advanced split is a proposal. Advanced
+ones wait for observed engineering need. Rules: use supported native interfaces and sign-in only; show
+UNKNOWN for telemetry a provider does not expose, and never estimate it silently; what leaves
+the machine stays disclosed and consented. Which signals each native interface exposes is
+UNKNOWN until qualified. This adds no subsystem by itself: it extends recorded run facts, the
+provider contract and the existing dispatch.
 
 ### Direction approved 2026-12-01 UTC
 
@@ -142,12 +215,13 @@ Milestone definitions are unchanged; each stage still needs its own authorizatio
 | 1 | Reliable native planning and simpler interface | KARUSU-010-R4 |
 | 2 | Focused separate-context review | before live use |
 | 3 | Live qualification and Gate 2 | KARUSU-010 |
-| 4 | Governed execution and recovery | KARUSU-011, 010 remainder |
+| 3b | Codex runtime adapter (continuity step C) | G3; B-34 |
+| 4 | Governed execution and recovery; basic resource management | KARUSU-011, 010 remainder; DX-29, DX-30, B-54, B-62 |
 | 5 | Operational MVP | Milestone A |
-| 6 | Local Intelligence PoC (future) | G5 |
+| 6 | Local Intelligence PoC (future), after the Operational MVP | G5 |
 | 7 | TAKO pilot | Milestone B; Milestone C evidence continues |
 | 8 | Professional Open Source Publication | Milestone D, after A and B |
-| 9 | Hybrid and multi-provider engineering | G3, G4, G5 |
+| 9 | Hybrid and further multi-provider engineering (see the continuity priority above) | G3, G4, G5 |
 
 **Local Intelligence PoC (not started):** explore deterministic tools, small local models and
 bounded coding agents under Minimum Sufficient Intelligence, so engineering continues when
@@ -176,10 +250,10 @@ are not a strict order of work.
 | G0 Governance foundation | 002B, 003, 003A, 004, 005, 008A, 008B local part, 010 slice 1; rest of 008B (remote backup, push, CI, GitHub governance) | Slice 1 accepted offline; rest of 008B **not authorized** |
 | G1 Claude Code native | 006; 009 narrowed to Claude Code; from the 010 remainder, persisted results returned to planning; from 011, sandboxed execution | 006 offline only; rest proposed |
 | G2 Product engineering and developer experience | 007, 007A, 008 (workspace groundwork); 012 re-scoped to TAKO adoption; 013; integrated terminal with its own safety design | 008 acceptance Pending |
-| G3 Claude Code and Codex | Codex part of 009; from the 010 remainder, agent roles and independent review across providers; from 011, the collaborative pilot | Deferred |
-| G4 Multi-provider | AGY | Deferred |
+| G3 Claude Code and Codex | Codex runtime adapter (continuity step C); Codex part of 009; from the 010 remainder, agent roles and independent review across providers; from 011, the collaborative pilot | Adapter prioritized; none authorized |
+| G4 Multi-provider | AGY runtime adapter (continuity step D) | After Codex; not authorized |
 | G5 Hybrid and local models | Local Intelligence PoC | Future; not authorized |
-| G6 Provider-independent capabilities | Potential KERN interoperability | Not planned |
+| G6 Provider-Agnostic capabilities | Potential KERN interoperability | Not planned |
 | G7 Adaptive autonomous engineering | None yet | Research |
 
 ### Earlier proposed sequence (superseded)
@@ -290,7 +364,7 @@ residual risk: KARUSU claims no protection against a malicious process of the sa
 | B-31 | F | L | Verifier friction, record only (frozen): false_pass noise (O-26), timestamp rule unnamed (O-31), no self-check (O-38), child interpreter flags (O-39), untracked paths read as changed without --hash-untracked (focused review), manual result glue (O-17), remediating an uncommitted candidate: a new baseline is BLOCKED as dirty_baseline, so only the original clean baseline can attribute the changes (KARUSU-010-R1) | observations |
 | B-32 | F | L | Same-agent verification and writable baselines are not independence (O-33, O-35, O-40) | observations |
 | B-33 | P | L | Independent review role; execution-to-execution handoff (F-03, UX-006) to G3 | audit |
-| B-34 | P | L | Codex adapter (F-02) G3; AGY G4; local models G5; KERN G6 | direction |
+| B-34 | P | L | Runtime adapters (F-02): Codex CLI next, then AGY qualification and adapter; local models G5; KERN G6 | direction; owner 2026-12-01 |
 | B-35 | P | L | Artwork rights, license, reuse manifest publication review (F-14) | doc |
 | B-36 | P | L | Windows or other OS; no downgrade path; schema compatibility | doc |
 | B-37 | P | L | Credential screening best effort; transfers not rechecked; single-threaded store | doc ADR-002 |
@@ -315,6 +389,10 @@ residual risk: KARUSU claims no protection against a malicious process of the sa
 | B-57 | H | T | Shift+Enter reaches the application on real terminals (only headless tested; Ctrl+J works) | R3 |
 | B-58 | D | T | R4 resolves B-56 offline; the process scan and instance claim are limited to one process and network namespace | R4 |
 | B-59 | D | T | Review and display gaps: added wording sendable unexpanded; invisible code points pass the text check while some ordinary ones are refused; Send off screen at 40 columns | KARUSU-010 closure review |
+| B-60 | P | L | AI-SDLC Lite dev2 with external engineering providers: one disposable-repository run each, Codex PASS, AGY PARTIAL (paid-credit control unverified). Open: KARUSU itself, interactive use, reverse handoff ([results](handoff/ENGINEERING-PROVIDERS.md)) | owner; qualification 2026-12-01 |
+| B-61 | P | L | Portable mission state, repository-first handoff and provider switching and authorized fallback without losing context. Builds on ADR-002 records, B-33, B-46 and [handoffs](handoff/) or pull requests; mission records are local today | owner 2026-12-01 |
+| B-62 | P | L | Provider usage and quota telemetry through supported native interfaces: session and weekly quota, reset times, usage credits, spending preferences. Availability per provider UNKNOWN | owner 2026-12-01 |
+| B-63 | P | T | Before publication: private security reporting channel, conduct contact and Python dependency vulnerability audit | [readiness](engineering/OSS_READINESS.md) |
 
 ### Developer Experience backlog
 
@@ -382,15 +460,16 @@ alignment mission; F-15 (provenance baseline behind) appears addressed by KARUSU
 
 ### Owner decisions pending
 
-- Authorize Apache-2.0, or choose another license.
-- Authorize paid live qualification, with a budget.
-- Destination and authorization for a backup of the unpushed commits; any push.
-- Rights and license for the generated artwork, including whether a private push is allowed;
-  obtain vector originals.
-- Review reuse manifest entries before any publication.
-- Authorize extraction of specific reuse candidates, or require reimplementation.
-- GitHub governance: CI, branch protection and the rest of 008B.
-- KARUSU-008 acceptance.
+| Decision | State |
+| --- | --- |
+| License | Apache-2.0 is the preferred candidate (2026-12-01). No `LICENSE` and no distribution until intellectual property and artwork rights are resolved |
+| Artwork | Private repository upload approved; copyright, license and public distribution undetermined; vector originals outstanding |
+| Publication | [Milestone D](#milestone-d-professional-open-source-publication). Foundation prepares material and publishes nothing |
+| GitHub governance | CI and pull requests in use. `main` protection needs a paid plan or public visibility; no settings change authorized |
+| Reuse | Review reuse manifest entries before publication; each extraction needs authorization |
+| AGY | Disable or allow paid AI credits; whether to finish its qualification |
+| Acceptance | KARUSU-008 remains pending |
+| Superseded draft | Whether to close PR #1 |
 
 Open designs remain for enforcing `allowed_paths` (B-07, B-12), authenticating a human actor
 (B-14) and Windows support (B-36).

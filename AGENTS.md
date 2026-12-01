@@ -44,8 +44,10 @@ Priority when trading off: outcome, then time, then tokens.
 Use the `ai-sdlc` command from the distribution pinned in the
 [reuse manifest](docs/architecture/REUSE_MANIFEST.md). Its location is machine-local.
 
-1. Check the installed Skill (`ai-sdlc init --repo . --target claude-code --check`) and keep
-   it excluded in `.git/info/exclude`.
+1. Check the installed Skill and keep it excluded in `.git/info/exclude`. Claude Code:
+   `ai-sdlc init --repo . --target claude-code --check`. Codex CLI and AGY use the default
+   `.agents` target: `ai-sdlc init --repo . --check`
+   ([provider limits](docs/handoff/ENGINEERING-PROVIDERS.md)).
 2. Capture `ai-sdlc baseline` once, before the first tracked change, into a file outside
    every work tree. Record its SHA-256. Never recapture after work has started.
 3. In the result file, set `execution_state` to `in_progress` first and `complete` last. List
@@ -68,13 +70,17 @@ KISS, YAGNI, DRY. Deterministic first: use a script or existing tool before mode
 Choose the cheapest check that covers the risk, add no abstraction without a present need, and
 report briefly, linking evidence instead of copying it.
 
-## Checkpoints and preservation
+## GitHub Flow, checkpoints and preservation
 
-Zero local-only work at checkpoints: commit and push every checkpoint, whether PASS, PARTIAL,
-BLOCKED or rejected, to `work/<mission>`. End the message with `Acceptance: none`.
-**Preservation is not acceptance.** Open a Draft PR; `main` changes only when the owner accepts
-an exact head SHA. Enable the guard once: `git config core.hooksPath .githooks` (it is not
-branch protection).
+- `main` changes only through a pull request whose exact head SHA the owner accepted; merge
+  with a head-match guard. Server-side protection is not available today: this rule and the
+  local guard (`git config core.hooksPath .githooks`) are not branch protection.
+- Work on `work/<mission>` branches; open the pull request as a draft.
+- Zero local-only work at checkpoints: commit and push every checkpoint, whether PASS,
+  PARTIAL, BLOCKED or rejected, after each verified step and before any interruption. End the
+  message with `Acceptance: none`. **Preservation is not acceptance.**
+- `preserve/<name>` branches keep unaccepted or historical revisions.
+- Before pushing, screen staged changes ([screen](.github/screen.sh)).
 
 ## Requires explicit authorization
 

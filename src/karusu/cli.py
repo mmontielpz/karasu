@@ -32,7 +32,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--live-planning",
         action="store_true",
-        help="offer the live planner, which is not yet validated in the product (off by default)",
+        help="offer the live planner, narrowly validated in the product (off by default)",
     )
     return parser
 
