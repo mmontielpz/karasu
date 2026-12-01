@@ -74,7 +74,7 @@ jobs:
       - run: /tmp/clean/bin/karusu --version
 
   website:
-    # The undeployed preview in website/. Builds and checks only; nothing is uploaded.
+    # The site in website/. Builds and checks only; deployment is the manual Pages workflow.
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     defaults:

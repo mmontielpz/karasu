@@ -3,7 +3,8 @@ title: Status
 description: What KARUSU does today, and what it does not do yet.
 ---
 
-KARUSU is **pre-alpha**. Everything under *Roadmap* is an objective, not a capability.
+KARUSU is **pre-alpha**, published as the experimental
+[pre-release `v0.1.0.dev0`](https://github.com/mmontielpz/karusu/releases/tag/v0.1.0.dev0). Everything under *Roadmap* is an objective, not a capability.
 
 ## Implemented
 

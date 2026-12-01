@@ -1,8 +1,11 @@
 # Open-source readiness
 
-State for the [experimental launch](../ROADMAP.md#experimental-open-source-launch) on
-2026-12-01. Publication has **not** happened; its steps are in
-[publication](PUBLICATION.md).
+State after the [experimental launch](../ROADMAP.md#experimental-open-source-launch), **CLOSED**
+on 2026-12-01. KARUSU is public as an Experimental / Pre-alpha pre-release.
+
+- Repository: <https://github.com/mmontielpz/karusu>
+- Website: <https://mmontielpz.github.io/karusu/>
+- Pre-release: <https://github.com/mmontielpz/karusu/releases/tag/v0.1.0.dev0> (`0654996c46957ab3d6e4611b2d271a05cf7def92`)
 
 ## Checklist
 
@@ -12,11 +15,12 @@ State for the [experimental launch](../ROADMAP.md#experimental-open-source-launc
 | Brand and artwork | [Brand terms](../../BRANDING.md); owner attestation [recorded](CLEARANCE.md), not independently verified |
 | Ownership and disclosure | Owner decisions [recorded](CLEARANCE.md) |
 | Contributing, conduct, citation, templates | [Contributing](../../CONTRIBUTING.md), [conduct](../../CODE_OF_CONDUCT.md), [citation](../../CITATION.cff) |
-| Security reporting | [Policy](../../SECURITY.md) with contact; GitHub private reporting is enabled at publication |
+| Security reporting | [Policy](../../SECURITY.md) with contact; GitHub private vulnerability reporting enabled |
 | Pull request checks | CI runs on pull requests, including forks, with read-only permissions |
-| Release notes, changelog | [Draft](../releases/v0.1.0.dev0.md); no tag or release yet |
-| Website | Builds for `/karusu`; manual [workflow](../../.github/workflows/pages.yml), not enabled |
-| `main` protection, secret scanning, Dependabot alerts | Applied at publication |
+| Release | [Pre-release](https://github.com/mmontielpz/karusu/releases/tag/v0.1.0.dev0) with wheel, source package and unsigned checksums; [changelog](../../CHANGELOG.md) |
+| Website | [Deployed](https://mmontielpz.github.io/karusu/) by the manual [workflow](../../.github/workflows/pages.yml) |
+| `main` protection | Pull request, up-to-date checks `full`, `website`, `package`, administrators included, no force push or deletion; no approval required (one maintainer); merge commits only |
+| Security features | Secret scanning with push protection and Dependabot alerts enabled |
 | Package index | None planned; package marked `Private :: Do Not Upload` |
 
 ## Screening and audit
@@ -41,6 +45,10 @@ Installed metadata, not legal review.
 
 ## Remaining risks
 
+- Publication is permanent, including history.
+- The social preview image is uploaded by hand; not confirmed.
+- No pull request from a fork has exercised the checks; allowed Actions are not restricted.
+- Release files are unsigned.
 - No trademark search; similar names exist.
 - No independent human review or legal verification.
 - Python dependencies have no automated vulnerability audit (B-63).

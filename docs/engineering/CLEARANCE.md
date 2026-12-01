@@ -21,7 +21,10 @@ Recorded 2026-12-01 by an AI coding agent from the repository owner's instructio
 - External contributions through pull requests, review and CI.
 - Maintainer contact: the address in [SECURITY.md](../../SECURITY.md).
 
-Publication itself (visibility, release, deployment) needs a further authorization.
+On 2026-12-01 the owner accepted candidate `add878e`, with its [brand terms](../../BRANDING.md)
+as part of that candidate, and authorized merge, branch cleanup, public visibility, GitHub
+settings, Pages and the `v0.1.0.dev0` pre-release ([record](PUBLICATION.md)). No signed
+checklist exists. The launch was accepted as closed within its demonstrated scope.
 
 ## Audit limitations that stand
 

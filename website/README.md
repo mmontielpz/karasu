@@ -1,9 +1,9 @@
-# Website preview
+# Website
 
-An Astro/Starlight site for GitHub Pages at `/karusu`, isolated from the Python package. **Not
-deployed.** Deployment is manual, through the
-[workflow](../.github/workflows/pages.yml), and needs the owner's authorization
-([publication](../docs/engineering/PUBLICATION.md)). Local builds ask not to be indexed.
+The public site at <https://mmontielpz.github.io/karusu/>, built with Astro/Starlight and isolated from the Python package.
+Deployment is manual, through the [workflow](../.github/workflows/pages.yml), and each
+deployment needs the owner's authorization
+([record](../docs/engineering/PUBLICATION.md)). Local builds ask not to be indexed.
 
 Needs Node.js 24.8 or newer. Run from this directory:
 
