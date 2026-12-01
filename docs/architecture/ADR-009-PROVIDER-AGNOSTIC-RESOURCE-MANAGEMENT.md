@@ -1,7 +1,7 @@
 # ADR-009: Provider-Agnostic architecture and Invisible Intelligence Management
 
-**Status:** proposed with KARUSU-PROFESSIONAL-FOUNDATION-001; direction decided by the owner
-on 2026-12-01. Nothing here is implemented beyond what [Architecture](ARCHITECTURE.md) lists.
+**Status:** accepted by the owner on 2026-12-01 with KARUSU-PROFESSIONAL-FOUNDATION-001. Nothing
+here is implemented beyond what [Architecture](ARCHITECTURE.md) lists.
 
 ## Context
 

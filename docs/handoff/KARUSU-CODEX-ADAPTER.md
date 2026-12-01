@@ -32,11 +32,11 @@ cache-write, output and reasoning token counts.
 
 - **Interface:** help also lists `--output-schema` and `read-only`, untested. A tool-free
   mode, cancellation, timeout, error and quota signals are UNKNOWN.
-- **Authentication:** ChatGPT subscription sign-in observed. A dedicated sign-in directory
+- **Authentication:** native CLI sign-in observed. A dedicated sign-in directory
   and subscription-only enforcement are UNKNOWN.
 - **Sandbox:** nesting its sandbox with KARUSU's `bwrap`, network confinement and exact binary
   identity are untested.
-- **Resources:** model was not recorded; quota and paid-credit behaviour UNKNOWN.
+- **Resources:** model was not recorded; quota and paid-usage behaviour UNKNOWN.
 - Product residuals B-48 and B-59 apply.
 
 ## Remaining requirements (B-34, B-45, B-54)
@@ -57,6 +57,5 @@ cache-write, output and reasoning token counts.
 
 ## Carried forward
 
-- Mark ADR-009 accepted (its text still says proposed).
 - [Publication blockers](../engineering/OSS_READINESS.md) (B-51, B-63) remain.
 - AGY stays **PARTIAL**. PR #1 and branches are preserved.

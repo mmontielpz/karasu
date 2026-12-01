@@ -94,8 +94,12 @@ KARUSU-007, were removed. They remain only in Git history.
 
 ## Terms and review
 
-No license has been granted for the repository or its assets. **Before any publication**,
-determine the rights in the generated reference images (including the generator's terms), their
-license, whether lettering in them resembles a protected font, clearance for the name and
-raven, and ownership of the AI-assisted adaptations. The dual-mode concept also shows project
-and mission names as sample content.
+The assets are brand assets under [brand terms](../../BRANDING.md), not Apache-2.0. On
+2026-12-01 the owner [attested](../engineering/CLEARANCE.md) the artwork for distribution.
+That is the owner's statement, **not independent legal verification**: no record of prompts,
+dates, model or generator terms is held, the wireframes' author or tool is not recorded, and no
+trademark search was made.
+
+**Concept artwork.** The branding board and the dual-mode concept show features that do not
+exist (agent teams, progress, `karusu repos`, `karusu mission review`) and sample project and
+mission names.

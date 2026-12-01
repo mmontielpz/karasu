@@ -22,4 +22,4 @@ KARUSU is **pre-alpha**. Everything under *Roadmap* is an objective, not a capab
 | Basic resource management | Not implemented |
 | Governed write execution and recovery | Not implemented |
 | Operational MVP at L3 | Not reached |
-| Public release and website | Not authorized |
+| Stable release | Not started |

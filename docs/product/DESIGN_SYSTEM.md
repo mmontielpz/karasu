@@ -3,7 +3,8 @@
 **Obsidian Rose.** Japanese-inspired minimalism: dark, technical, calm, with a rose accent.
 
 **Visual authority:** the owner's
-[branding reference](../../assets/canonical/reference/branding-board.png).
+[branding reference](../../assets/canonical/reference/branding-board.png) (**concept
+artwork**: it shows commands and screens that do not exist).
 
 Status: the identity is **approved by the owner** and used by the
 [interactive workspace](#workspace). Layout requirements are in
@@ -104,7 +105,7 @@ In the terminal the wordmark is text: `< KARUSU >`, brackets in `accent`.
   KARUSU handles how.**
 - State implemented capabilities separately from objectives. Use **Provider-Agnostic**.
 - Dark Obsidian Rose only; accent for focus and the primary action. Keep pixel art unsmoothed.
-- No public use of the artwork until its rights are resolved
+- Use of the artwork follows the [brand terms](../../BRANDING.md)
   ([provenance](ASSET_PROVENANCE.md)). The [website preview](../../website/README.md) copies
   `assets/` at build time.
 

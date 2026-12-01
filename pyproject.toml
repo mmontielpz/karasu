@@ -9,15 +9,20 @@ description = "KARUSU: your agentic development workspace."
 readme = "README.md"
 requires-python = ">=3.11"
 authors = [{ name = "Miguel Lopez" }]
-# No `license` field: licensing awaits owner authorization (see docs/architecture/ADR-001).
+# Brand assets are not Apache-2.0: see BRANDING.md.
+license = "Apache-2.0 AND LicenseRef-KARUSU-Brand"
+license-files = ["LICENSE", "NOTICE", "BRANDING.md"]
 classifiers = [
     "Development Status :: 2 - Pre-Alpha",
     "Environment :: Console",
     "Programming Language :: Python :: 3 :: Only",
-    # Makes PyPI reject uploads until publication is authorized.
+    # Makes PyPI reject uploads: no PyPI publication is planned.
     "Private :: Do Not Upload",
 ]
 dependencies = ["textual>=8.2,<9"]
+
+[project.urls]
+Repository = "https://github.com/mmontielpz/karusu"
 
 [project.scripts]
 karusu = "karusu.cli:main"

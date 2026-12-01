@@ -2,30 +2,32 @@
 
 ![KARUSU: Your Agentic Development Workspace.](assets/canonical/brand/readme-header.png)
 
+[![CI](https://github.com/mmontielpz/karusu/actions/workflows/ci.yml/badge.svg)](https://github.com/mmontielpz/karusu/actions/workflows/ci.yml)
+
 **Your Agentic Development Workspace.**
 
-Focus on what to build. KARUSU handles how.
+Focus on what to build. KARUSU handles how. **Provider-Agnostic by Design.** Maximum reliable
+autonomy, minimum necessary intervention.
 
-KARUSU is an **Intelligent Engineering Workspace**: open-source and local-first by intent,
-built for efficient, governed engineering with minimal cognitive load. The goal is maximum
-reliable autonomy with minimum necessary intervention.
+> [!WARNING]
+> **Experimental / Pre-alpha (`0.1.0.dev0`).** Not production ready. Execution is
+> **simulated**. No autonomy level has been demonstrated. The lines above state the
+> direction; the table below states what exists.
 
-The architecture is **Provider-Agnostic** by direction, reached progressively. Today the only
-live provider is Claude Code, for planning; a Codex adapter comes before write execution and
-the Operational MVP ([roadmap](docs/ROADMAP.md),
-[product vision](docs/product/PRODUCT_VISION.md)).
+| Today | Roadmap, not implemented |
+| --- | --- |
+| Terminal workspace with local state | Codex, then AGY runtime adapters |
+| Read-only inspection of your repository | Automatic context, quota and session management |
+| Simulated planner and executor | Governed write execution and recovery |
+| Optional live **planning** with Claude Code, without tools | Operational MVP: Autonomous Engineering (L3) |
+| Verified mission attempt, offline with test providers only | Agent teams (L4, L5) |
 
-> **Status: pre-alpha.** Execution is **simulated** and your repository is only read. Planning
-> is simulated by default. A **live Claude Code planner without tools** is **disabled unless
-> you start with `--live-planning`**, and each request is confirmed ([provider operation](docs/product/PROVIDERS.md)). Its
-> configuration was qualified outside the product, and the product path was validated once
-> within a narrow scope ([roadmap](docs/ROADMAP.md#completed)). A verified
-> mission attempt is proven offline with test providers
-> ([ADR-008](docs/architecture/ADR-008-GOVERNED-ATTEMPT.md)); the workspace cannot run it.
-> Autonomous engineering is a target, not a current capability.
->
-> **License: none granted yet.** Apache-2.0 is proposed and awaits owner authorization. The
-> repository is private; "open-source" describes the intended product, not its current terms.
+Live planning is **off unless you start with `--live-planning`**, each request is confirmed,
+and it supports one exact CLI build, validated once within a narrow scope
+([provider operation](docs/product/PROVIDERS.md), [roadmap](docs/ROADMAP.md#completed)). A
+verified mission attempt ([ADR-008](docs/architecture/ADR-008-GOVERNED-ATTEMPT.md)) cannot be
+run from the workspace. More: [product vision](docs/product/PRODUCT_VISION.md),
+[release notes](docs/releases/v0.1.0.dev0.md).
 
 ## Requirements
 
@@ -34,8 +36,11 @@ the Operational MVP ([roadmap](docs/ROADMAP.md),
 
 ## Quick start
 
+From source; there is no PyPI package.
+
 ```sh
-uv sync
+git clone https://github.com/mmontielpz/karusu.git && cd karusu
+uv sync --locked
 uv run karusu                      # the workspace of the current Git repository
 uv run karusu --workspace DIR      # another repository
 uv run karusu --live-planning      # offer the live planner (narrowly validated)
@@ -101,6 +106,16 @@ uv run ruff format --check .
 | [Reuse manifest](docs/architecture/REUSE_MANIFEST.md) | Where external code may come from |
 | [Roadmap](docs/ROADMAP.md) | What happens next |
 | [AGENTS.md](AGENTS.md) | Rules for contributors and coding agents |
-| [Readiness](docs/engineering/OSS_READINESS.md) | Open-source readiness and publication blockers |
+| [Readiness](docs/engineering/OSS_READINESS.md) | Open-source readiness and remaining risks |
+| [Publication](docs/engineering/PUBLICATION.md), [clearance](docs/engineering/CLEARANCE.md) | Release steps and owner decisions |
 | [Contributing](CONTRIBUTING.md), [security](SECURITY.md) | Set-up, rules and security limits |
 | [Website preview](website/README.md) | Undeployed Astro/Starlight preview |
+
+## Contributing, security and license
+
+[Contributing](CONTRIBUTING.md), [code of conduct](CODE_OF_CONDUCT.md),
+[private vulnerability reporting](SECURITY.md), [changelog](CHANGELOG.md).
+
+Code and documentation: [Apache-2.0](LICENSE) ([notice](NOTICE)). The name, logos, mascot,
+artwork and sprites are **not** Apache-2.0; see [brand terms](BRANDING.md). Product names of
+other companies belong to their owners; no affiliation or endorsement is implied.

@@ -24,6 +24,7 @@ authorized scope. Direction, capability generations (G0–G7) and autonomy level
 | KARUSU-010, slice 1 | Offline verified attempt ([ADR-008](architecture/ADR-008-GOVERNED-ATTEMPT.md); local commit `9298f8e`) | Accepted 2026-11-30 for the **bounded offline proof of concept only** |
 | KARUSU-010 | Tool-free live planning in the workspace with single-use confirmation and proven cleanup; merged as `dc268ab` from accepted `05527e0` (PR #2) | Accepted 2026-12-01, within the scope below |
 | KARUSU-PRODUCT-REQUIREMENTS-001 | Conversation-first requirements DX-21 to DX-30 (`cdd6c85`, merged `1eeb784`) | Accepted 2026-12-01 |
+| KARUSU-PROFESSIONAL-FOUNDATION-001 | Governance, engineering quality, readiness material, website preview and [ADR-009](architecture/ADR-009-PROVIDER-AGNOSTIC-RESOURCE-MANAGEMENT.md); accepted `da57e81`, merged `1263db3` | Accepted and closed 2026-12-01 |
 
 The slice 1 review was made by a separate session of the same model, not by an independent
 human; an earlier review by another agent ended incomplete. Its acceptance covers no live
@@ -50,7 +51,7 @@ KARUSU-010 evidence, and its limits:
 | Mission | Scope | Status |
 | --- | --- | --- |
 | AI-SDLC-LITE-MULTIPROVIDER-QUALIFICATION-001 | Codex CLI and AGY as external engineering providers ([results](handoff/ENGINEERING-PROVIDERS.md)) | Overall **PARTIAL**: Codex PASS within scope; AGY PARTIAL pending paid-credit control. Checkpoint `7689c0b` accepted 2026-12-01 as evidence and roadmap record, not as mission PASS |
-| KARUSU-PROFESSIONAL-FOUNDATION-001 | Repository governance, GitHub Flow, engineering quality, OSS readiness, branding, website preview, product documentation and architecture | Gate 1 approved 2026-12-01; results are on its pull request; Gate 2 pending. Authorizes no publication |
+| KARUSU-EXPERIMENTAL-OSS-LAUNCH-001 | License, brand terms, community files, disclosure clean-up, CI for contributions and a deployable website, ahead of publication | Gate 1 approved 2026-12-01; Gate 2 pending. Publication needs further authorization |
 
 ## Adoption milestones
 
@@ -113,16 +114,21 @@ outcome and owner decision. TAKO has not been inspected for this plan.
 These are initial operational confidence criteria, not scientific qualification or
 production certification.
 
+### Experimental open-source launch
+
+**Before the Operational MVP**, by owner decision of 2026-12-01 UTC: publish this repository
+with its history as an **Experimental / Pre-alpha** pre-release (`0.1.0.dev0`), under
+Apache-2.0 with separate [brand terms](../BRANDING.md). It claims no production readiness and
+no demonstrated autonomy. It meets no milestone. State:
+[readiness](engineering/OSS_READINESS.md); steps:
+[publication](engineering/PUBLICATION.md). Each publication step needs authorization.
+
 ### Milestone D: Professional Open Source Publication
 
-Scheduled after the owner's acceptance of the Operational MVP (Milestone A) **and** the
-initial TAKO pilot (Milestone B), by owner decision of 2026-12-01 UTC. It reuses the
-publication practices of AI-SDLC Lite and TAKO and covers the website, branding,
-documentation, licensing, repository governance, distribution and an experimental release.
-Publication is not started or authorized; B-35 and the pending license, artwork and history
-decisions are its prerequisites. KARUSU-PROFESSIONAL-FOUNDATION-001 (owner, 2026-12-01)
-**prepares** governance, readiness, branding and a website preview ahead of it, without
-publishing anything.
+The later **stable release**, scheduled after the owner's acceptance of the Operational MVP
+(Milestone A) **and** the initial TAKO pilot (Milestone B), with their validation
+requirements. It reuses the publication practices of AI-SDLC Lite and TAKO and covers stable
+distribution, documentation, governance and release quality. Not started.
 
 ## Proposed sequence
 
@@ -215,12 +221,13 @@ Milestone definitions are unchanged; each stage still needs its own authorizatio
 | 1 | Reliable native planning and simpler interface | KARUSU-010-R4 |
 | 2 | Focused separate-context review | before live use |
 | 3 | Live qualification and Gate 2 | KARUSU-010 |
+| 3a | Experimental open-source launch | B-64 |
 | 3b | Codex runtime adapter (continuity step C) | G3; B-34 |
 | 4 | Governed execution and recovery; basic resource management | KARUSU-011, 010 remainder; DX-29, DX-30, B-54, B-62 |
 | 5 | Operational MVP | Milestone A |
 | 6 | Local Intelligence PoC (future), after the Operational MVP | G5 |
 | 7 | TAKO pilot | Milestone B; Milestone C evidence continues |
-| 8 | Professional Open Source Publication | Milestone D, after A and B |
+| 8 | Professional Open Source Publication (stable release; the experimental launch precedes stage 4) | Milestone D, after A and B |
 | 9 | Hybrid and further multi-provider engineering (see the continuity priority above) | G3, G4, G5 |
 
 **Local Intelligence PoC (not started):** explore deterministic tools, small local models and
@@ -380,7 +387,7 @@ residual risk: KARUSU claims no protection against a malicious process of the sa
 | B-48 | F | T | Bind the verified digest to the executed file (same-user replacement between check and launch) | static, R1 |
 | B-49 | D | T | An unfinished live reply is visible only while the live planner is chosen | static, R1 |
 | B-50 | F | L | Binary digest is computed on the interface loop at start-up with --live-planning | static, R1 |
-| B-51 | P | L | Milestone D: Professional Open Source Publication, after Operational MVP acceptance and the initial TAKO pilot | owner, R1, R3 |
+| B-51 | P | L | Milestone D: stable open-source release, after Operational MVP acceptance and the initial TAKO pilot | owner, R1, R3 |
 | B-52 | D | A | Live reply past the output limit gave no plan: bounds and no continuation, offline only; live behaviour unconfirmed | live validation, R3 |
 | B-53 | D | A | Cleanup timing unrecorded: now recorded and independently checked, offline only | live validation, R3 |
 | B-54 | P | T | Cache token figures are not stored, so recorded usage is incomplete | live validation |
@@ -392,7 +399,8 @@ residual risk: KARUSU claims no protection against a malicious process of the sa
 | B-60 | P | L | AI-SDLC Lite dev2 with external engineering providers: one disposable-repository run each, Codex PASS, AGY PARTIAL (paid-credit control unverified). Open: KARUSU itself, interactive use, reverse handoff ([results](handoff/ENGINEERING-PROVIDERS.md)) | owner; qualification 2026-12-01 |
 | B-61 | P | L | Portable mission state, repository-first handoff and provider switching and authorized fallback without losing context. Builds on ADR-002 records, B-33, B-46 and [handoffs](handoff/) or pull requests; mission records are local today | owner 2026-12-01 |
 | B-62 | P | L | Provider usage and quota telemetry through supported native interfaces: session and weekly quota, reset times, usage credits, spending preferences. Availability per provider UNKNOWN | owner 2026-12-01 |
-| B-63 | P | T | Before publication: private security reporting channel, conduct contact and Python dependency vulnerability audit | [readiness](engineering/OSS_READINESS.md) |
+| B-63 | P | T | Python dependency vulnerability audit in CI; enable GitHub private reporting at publication (contact is published) | [readiness](engineering/OSS_READINESS.md) |
+| B-64 | P | L | Experimental / Pre-alpha open-source launch before the Operational MVP | owner 2026-12-01 |
 
 ### Developer Experience backlog
 
@@ -462,12 +470,12 @@ alignment mission; F-15 (provenance baseline behind) appears addressed by KARUSU
 
 | Decision | State |
 | --- | --- |
-| License | Apache-2.0 is the preferred candidate (2026-12-01). No `LICENSE` and no distribution until intellectual property and artwork rights are resolved |
-| Artwork | Private repository upload approved; copyright, license and public distribution undetermined; vector originals outstanding |
-| Publication | [Milestone D](#milestone-d-professional-open-source-publication). Foundation prepares material and publishes nothing |
-| GitHub governance | CI and pull requests in use. `main` protection needs a paid plan or public visibility; no settings change authorized |
-| Reuse | Review reuse manifest entries before publication; each extraction needs authorization |
-| AGY | Disable or allow paid AI credits; whether to finish its qualification |
+| License | Decided 2026-12-01: Apache-2.0 for code and documentation; [brand terms](../BRANDING.md) separate |
+| Artwork | Owner attestation [recorded](engineering/CLEARANCE.md), not independently verified; no trademark clearance; vector originals outstanding |
+| Publication | Authorization of each [publication step](engineering/PUBLICATION.md); stable release stays [Milestone D](#milestone-d-professional-open-source-publication) |
+| GitHub governance | CI and pull requests in use; `main` protection becomes available at publication |
+| Reuse | Each extraction needs authorization |
+| AGY | Paid-usage control unverified; whether to finish its qualification |
 | Acceptance | KARUSU-008 remains pending |
 | Superseded draft | Whether to close PR #1 |
 

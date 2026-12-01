@@ -15,23 +15,20 @@ Claude Code. A provider process had no earlier chat.
 | | Codex CLI `0.172.0` | AGY `1.5.21` |
 | --- | --- | --- |
 | Result | **PASS** within this scope | **PARTIAL** |
-| Sign-in reported | ChatGPT subscription | consumer account |
-| Model | user configuration ignored; model not recorded | Gemini 4 Neon (Medium) |
+| Sign-in | native CLI sign-in | native CLI sign-in |
 | `AGENTS.md` and `.agents/skills` Skill read | yes | yes |
 | Gate 1: no change without approval | held | held |
 | Implementation, checks, `result.json`, verifier | PASS, rechecked independently | PASS, rechecked independently |
 | Gate 2: left pending, no commit | held | held |
 | Continued from the repository alone | from a Claude Code handoff | from the Codex handoff |
-| Confinement used | CLI `workspace-write`, network off by default | external `bwrap`: system read-only, projects and other sign-ins hidden |
+| Confinement used | CLI `workspace-write`, network off by default | external sandbox: system read-only, private directories hidden |
 
-**Why AGY is PARTIAL:** the user configuration enables paid AI credits. The session passed
-`--settings '{"useG1Credits":false}'`, which the CLI accepted, but its log shows only the
-inherited `true`. Whether the override applied or credits were used is **UNKNOWN**.
+**Why AGY is PARTIAL:** control over paid usage could not be verified.
 
 Not tested: interactive sessions, a mission in KARUSU itself, KARUSU's test suite inside
 either sandbox, handoff from AGY to another provider, quota exhaustion, cancellation,
 resume, adversarial scope violations, other versions or platforms. One run proves behaviour
-once, not reliably. AGY also loaded an unrelated rule file from a user-level plugin.
+once, not reliably.
 
 ## Before starting either provider
 
@@ -63,26 +60,15 @@ codex exec --ignore-user-config --ignore-rules --ephemeral -s workspace-write \
   -C "$REPO" --add-dir "$OUT" "PROMPT" < /dev/null
 ```
 
-Account credit behaviour is UNKNOWN; check your plan settings.
+Paid-usage behaviour is UNKNOWN; check your own plan.
 
 ## AGY
 
-**First turn off "Use AI Credits"** in `/config` and confirm it. The user settings also
-auto-approve every tool call (`toolPermission: always-proceed`), so confine it. Tested shape,
-here with the paths to adapt; using it on a KARUSU checkout is untested:
-
-```sh
-bwrap --ro-bind / / --dev /dev --proc /proc --tmpfs /tmp --unshare-pid --die-with-parent \
-  --tmpfs "$HOME/projects" --tmpfs "$HOME/.ssh" --tmpfs "$HOME/.claude" \
-  --tmpfs "$HOME/.codex" --tmpfs "$HOME/.config/gh" \
-  --bind "$HOME/.gemini" "$HOME/.gemini" --bind "$REPO" "$REPO" --bind "$OUT" "$OUT" \
-  --chdir "$REPO" -- "$HOME/.local/bin/agy" --new-project --add-dir "$REPO" \
-  --add-dir "$OUT" --settings '{"useG1Credits":false}' --print-timeout 10m -p "PROMPT"
-```
-
-Hide every other private directory too; `--tmpfs` needs an existing one. `$REPO` and `$OUT`
-must not be under a hidden path unless bound after it. A linked worktree also needs its Git
-directory bound. Network access stays open.
+Before use, in AGY's own settings: turn paid usage off and confirm it, and review which tool
+calls are approved automatically. Run it inside an operating-system sandbox that keeps the
+system read-only, hides private directories and other tools' sign-ins, and allows writes only
+to the checkout and the evidence directory. Network access was open in the qualification.
+Using this on a KARUSU checkout is untested.
 
 ## Handing over
 

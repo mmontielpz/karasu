@@ -4,6 +4,8 @@
 
 **Focus on what to build. KARUSU handles how.**
 
+**Provider-Agnostic by Design.** A direction, not yet a capability.
+
 KARUSU is an **Intelligent Engineering Workspace**: open-source and local-first by intent,
 built for efficient, governed engineering with minimal cognitive load.
 

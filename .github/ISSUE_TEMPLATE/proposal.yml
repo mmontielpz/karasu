@@ -1,0 +1,10 @@
+name: Proposal
+description: Suggest a change before writing it.
+labels: [enhancement]
+body:
+  - type: textarea
+    attributes: { label: Problem you met }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: "Smallest change that would solve it, and what it should not do" }
+    validations: { required: true }
