@@ -22,20 +22,33 @@ authorized scope. Direction, capability generations (G0–G7) and autonomy level
 | Product strategy alignment (not numbered) | Vision, roadmap, backlog and provider scope (local commit `115f992`) | Accepted 2026-12-01 UTC |
 | KARUSU-009, narrowed | Live qualification of Claude Code: subscription sign-in, planning without tools, in an external harness ([evidence](product/PROVIDERS.md#qualification-evidence)) | Accepted 2026-12-01 UTC within that scope |
 | KARUSU-010, slice 1 | Offline verified attempt ([ADR-008](architecture/ADR-008-GOVERNED-ATTEMPT.md); local commit `9298f8e`) | Accepted 2026-11-30 for the **bounded offline proof of concept only** |
+| KARUSU-010 | Tool-free live planning in the workspace with single-use confirmation and proven cleanup; merged as `dc268ab` from accepted `05527e0` (PR #2) | Accepted 2026-12-01, within the scope below |
 
 The slice 1 review was made by a separate session of the same model, not by an independent
 human; an earlier review by another agent ended incomplete. Its acceptance covers no live
 provider, write-enabled execution, confinement or autonomy level. The limitations in ADR-008
 and the findings N1–N5 in the [backlog](#backlog) remain open.
 
+KARUSU-010 evidence, and its limits:
+
+- Offline: CI (1201 tests), a 20-repeat lifecycle campaign and `ai-sdlc verify` PASS on the
+  accepted revision.
+- Live, by the agent: one completed and one cancelled request, driven headlessly with the
+  review step operated by the agent (saved confirmations name a human actor). Process checks
+  used KARUSU's own scan.
+- Live, owner-reported: a real-terminal planning smoke test, PASS within its observed scope.
+  Owner-tested cancellation and persistence are **not** claimed.
+- Review: separate-context AI review of R4; its two fixed findings were not reviewed again.
+  Open: the added instruction can be sent without expanding it; some invisible characters pass
+  the text check; Send is off screen at 40 columns (B-59). B-48 remains.
+- R3 and R4 stay as recorded, including their failed gates and deviations. The merge also
+  carried earlier history to `main`; it did not accept KARUSU-008.
+
 ## Current
 
 | Mission | Scope | Status |
 | --- | --- | --- |
-| KARUSU-010-CLOSURE-001 | Close KARUSU-010: dev2 framework pin, separate-context review of R4, two cleanup fixes, bounded live qualification | Authorized 2026-12-01 UTC; results are recorded on its pull request for the exact revision; Gate 2 pending |
-| KARUSU-010-R4 | Cleanup proof, single-use confirmation, simpler interface | Preserved unaccepted (`f38ea11`); C1 exceeded its line limit (gate FAIL, kept) |
-| KARUSU-010-R3 | Reliability, observability and minimum Developer Experience for live planning, in an isolated clone | **PARTIAL**; review verdict CHANGES_REQUIRED |
-| KARUSU-010, live planning | The qualified planner in the workspace ([ADR-004](architecture/ADR-004-CLAUDE-CODE-PLANNING.md#amendment-karusu-010-live-planning)) | Authorized 2026-12-01 UTC; live product validation and owner acceptance pending |
+| KARUSU-PRODUCT-REQUIREMENTS-001 | Record owner product requirements in this roadmap; documentation only | Authorized 2026-12-01; acceptance pending |
 
 ## Adoption milestones
 
@@ -215,7 +228,7 @@ Entries are not missions and authorize nothing.
 | --- | --- |
 | B-01 to B-04 | Met for tool-free planning by KARUSU-009; reading a repository is not qualified |
 | B-02 | One build supported; every CLI update still needs a new qualification |
-| B-05 | Implemented for planning; live product validation pending |
+| B-05 | Implemented for planning; validated live within the KARUSU-010 scope above |
 | B-19 | Planning replies and run records persist; execution results do not yet |
 | All other entries | Unchanged |
 
@@ -223,7 +236,8 @@ A credential proxy was proposed as a hardening item and is **rejected** by the C
 decision. New: B-44, validate the product's live planning path; B-45, structured storage of
 the model and version behind a reply. The review in KARUSU-010-R1 added B-46 to B-50, none
 of them a blocker for live validation, and B-51 records the publication milestone.
-The live validation of KARUSU-010 ended PARTIAL; R3 does not change that record.
+The first live validation of KARUSU-010 ended PARTIAL and stays recorded; B-44 was met later
+within the KARUSU-010 acceptance scope above.
 KARUSU-010-R2 resolved B-47 and deferred B-45, B-46, B-49 and B-50. B-48 remains an explicit
 residual risk: KARUSU claims no protection against a malicious process of the same user.
 
@@ -300,6 +314,7 @@ residual risk: KARUSU claims no protection against a malicious process of the sa
 | B-56 | F | T | Confirmation needs scrolling at 80x24; the activity pane is unreachable there while a mission is selected; status line repeats the card | R3 captures |
 | B-57 | H | T | Shift+Enter reaches the application on real terminals (only headless tested; Ctrl+J works) | R3 |
 | B-58 | D | T | R4 resolves B-56 offline; the process scan and instance claim are limited to one process and network namespace | R4 |
+| B-59 | D | T | Review and display gaps: added wording sendable unexpanded; invisible code points pass the text check while some ordinary ones are refused; Send off screen at 40 columns | KARUSU-010 closure review |
 
 ### Developer Experience backlog
 
@@ -327,6 +342,26 @@ Owner observations of 2026-12-01 UTC (O-n) and the R3 brief. State is offline on
 | DX-18 | Consistent provider name and provenance (O-16) | Done for new runs; older runs record less |
 | DX-19 | Conversation, planning, execution visibly separate | Partial: labelled |
 | DX-20 | Propose from a reply, real streaming (B-22) | Later |
+
+### Conversation-first product requirements (owner, 2026-12-01)
+
+The person expresses engineering intent through conversation. KARUSU handles commands,
+context, sessions, tokens and engineering operations **within authorized boundaries**. These
+build on the existing application, dispatch, confirmation and recorded-fact layers; no new
+subsystem is implied. None is authorized or started; the approved stage order is unchanged.
+
+| ID | Requirement | Builds on | Boundary that stays |
+| --- | --- | --- | --- |
+| DX-21 | Guided onboarding and provider authentication | DX-04, PROVIDERS | Native CLI sign-in only; KARUSU reads no credential |
+| DX-22 | Workspace configuration and appearance preferences | VIS-03, VIS-07 | A preference never changes authority or a safety check |
+| DX-23 | Conversation-first interaction | DX-06, DX-19, DX-20, B-22, B-46 | Conversation grants nothing by itself |
+| DX-24 | Session-scoped planning consent | DX-05, B-55 | Bounded and revocable; never grants execution; per-request confirmation until separately approved and verified |
+| DX-25 | Interactive plan artifacts | DX-07, DX-08, DX-09 | Approving from a plan keeps Gate 1 and Gate 2; waits for the write path |
+| DX-26 | Mission Control | DX-10, DX-11, DX-19 | Shows recorded facts; no invented progress |
+| DX-27 | Persistent animated mascot | DX-12, DX-13, VIS-01 to VIS-07 | Animation only from real activity, with a text fallback |
+| DX-28 | Fewer mandatory keyboard shortcuts | DX-01 to DX-03, DX-14 | Every action stays reachable by keyboard |
+| DX-29 | Automatic context and session management | B-46, B-45 | What leaves the machine stays disclosed and consented |
+| DX-30 | Intelligent resource management (tokens, sessions, usage) | B-54, B-40 | Report only measured values, UNKNOWN otherwise; no silent limit or scope change |
 
 ### Visual identity backlog (not implemented)
 

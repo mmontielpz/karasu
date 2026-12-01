@@ -8,7 +8,7 @@ those tools manage. Decisions are in
 
 | Provider | Use | Qualified build | State |
 | --- | --- | --- | --- |
-| Claude Code | Planning, without tools | `2.1.333`, Linux x86-64, binary SHA-256 `d8b4eb85b7df544a72d690779048ec5eff60c1475f00cdd4f73d0c473634967b` | Qualified in an external harness; product validation pending |
+| Claude Code | Planning, without tools | `2.1.333`, Linux x86-64, binary SHA-256 `d8b4eb85b7df544a72d690779048ec5eff60c1475f00cdd4f73d0c473634967b` | Qualified in an external harness; narrowly validated in the product (KARUSU-010) |
 | Claude Code | Reading a repository, writing, running commands | none | Not qualified |
 | Codex, AGY, local runtimes | none | none | Not implemented |
 
@@ -33,7 +33,8 @@ the same command with `auth logout`.
 
 ## Use
 
-Live planning is off by default and not yet validated in the product.
+Live planning is off by default. It was validated in the product within a narrow scope
+(KARUSU-010, see the [roadmap](../ROADMAP.md#completed)).
 
 1. Start `karusu --live-planning`, go to Planning and press `Ctrl+O` to choose Claude Code.
    This checks readiness without a model request. The executable and the sign-in directory
