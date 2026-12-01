@@ -18,7 +18,7 @@ from karusu.app import WorkspaceController
 from karusu.app.providers import describe_live
 from karusu.cli import build_parser
 from karusu.domain import ActorKind, RunStatus, ValidationError
-from karusu.providers.claude_code import relay as relay_module
+from karusu.providers import relay as relay_module
 from karusu.providers.claude_code import sandbox
 from karusu.providers.planning import FORMAT_INSTRUCTION
 from karusu.providers.process import ProcessTree
@@ -80,7 +80,10 @@ def test_the_simulation_stays_the_default_and_choosing_live_sends_nothing(bench:
         try:
             await controller.refresh_environment()
             assert not controller.planner.live and bench.cli.calls == []
-            assert "Ctrl+O" in controller.providers[-1].readiness
+            claude_report = next(p for p in controller.providers if p.provider == "claude-code")
+            codex_report = next(p for p in controller.providers if p.provider == "codex")
+            assert "Ctrl+O" in claude_report.readiness
+            assert "disabled" in codex_report.readiness
             await choose_live(controller)
             assert controller.planner.live and controller.planner_ready
             assert "subscription sign-in" in controller.planner_readiness
@@ -399,7 +402,7 @@ def test_the_real_sandbox_confines_a_probe_and_forwards_to_the_relay(tmp_path: P
 
 
 def test_the_in_sandbox_relay_does_only_what_it_states() -> None:
-    source = Path(sandbox.__file__).with_name("relay.py").read_text(encoding="utf-8")
+    source = Path(relay_module.__file__).read_text(encoding="utf-8")
     imports = set(re.findall(r"^(?:from|import) (\w+)", source, re.MULTILINE))
     assert imports == {"os", "socket", "sys", "threading", "contextlib"}
     assert re.findall(r"os\.(?:fork|exec\w*|spawn\w*|system|popen)", source) == [

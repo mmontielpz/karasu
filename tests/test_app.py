@@ -662,20 +662,22 @@ def test_discovery_never_runs_the_vendor_tool(bench: Bench, tmp_path: Path) -> N
     marker = tmp_path / "ran"
     bin_directory = tmp_path / "bin"
     bin_directory.mkdir()
-    tool = bin_directory / "claude"
-    tool.write_text(f"#!/bin/sh\necho ran > '{marker}'\n")
-    tool.chmod(0o755)
+    for name in ("claude", "codex"):
+        tool = bin_directory / name
+        tool.write_text(f"#!/bin/sh\necho ran > '{marker}'\n")
+        tool.chmod(0o755)
 
     async def scenario(controller: WorkspaceController) -> None:
         statuses: tuple[ProviderStatus, ...] = (await controller.provider.status(),)
-        simulated, vendor = provider_reports(statuses, str(bin_directory))
+        simulated, claude_report, codex_report = provider_reports(statuses, str(bin_directory))
         assert (simulated.label, simulated.usable) == ("Simulated provider", True)
-        assert (vendor.installed, vendor.usable, vendor.capabilities) == (True, False, ())
-        assert "not run" in vendor.readiness and "disabled" in vendor.readiness
-        absent = provider_reports(statuses, str(tmp_path))[1]
-        assert not absent.installed and "Not found" in absent.readiness
+        for vendor in (claude_report, codex_report):
+            assert (vendor.installed, vendor.usable, vendor.capabilities) == (True, False, ())
+            assert "not run" in vendor.readiness and "disabled" in vendor.readiness
+        absent_reports = provider_reports(statuses, str(tmp_path))[1:]
+        assert all(not r.installed and "Not found" in r.readiness for r in absent_reports)
         await controller.refresh_environment()
-        assert controller.environment and len(controller.providers) == 2
+        assert controller.environment and len(controller.providers) == 3
 
     run(bench, scenario)
     assert not marker.exists()

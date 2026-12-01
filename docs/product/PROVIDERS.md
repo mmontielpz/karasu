@@ -13,7 +13,8 @@ are a [separate qualification](../ROADMAP.md#engineering-continuity-priority-own
 | --- | --- | --- | --- |
 | Claude Code | Planning, without tools | `2.1.333`, Linux x86-64, binary SHA-256 `d8b4eb85b7df544a72d690779048ec5eff60c1475f00cdd4f73d0c473634967b` | Qualified in an external harness; narrowly validated in the product (KARUSU-010) |
 | Claude Code | Reading a repository, writing, running commands | none | Not qualified |
-| Codex, AGY, local runtimes | none | none | Not implemented |
+| Codex | Planning, without tools | none (`0.172.0` offline only) | Offline adapter implemented; disabled by default pending live qualification |
+| AGY, local runtimes | none | none | Not implemented |
 
 A CLI update changes the binary, and KARUSU then refuses it. Keep a copy of the qualified
 build and point `KARUSU_CLAUDE_EXECUTABLE` at its absolute path. Support is widened only by

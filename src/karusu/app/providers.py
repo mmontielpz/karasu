@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from karusu.providers import Provider, ProviderStatus, claude_code
+from karusu.providers import Provider, ProviderStatus, claude_code, codex
 from karusu.providers.simulated import SIMULATED_PROVIDER_ID
 
 
@@ -20,8 +20,12 @@ class Planner:
     details: str = ""  # The exact wording, available before sending.
 
 
-LIVE_PROVIDERS = (claude_code.PROVIDER_ID,)  # Whether registered now or not.
-_LABELS = {SIMULATED_PROVIDER_ID: "Simulated provider", claude_code.PROVIDER_ID: "Claude Code"}
+LIVE_PROVIDERS = (claude_code.PROVIDER_ID, codex.PROVIDER_ID)  # Whether registered now or not.
+_LABELS = {
+    SIMULATED_PROVIDER_ID: "Simulated provider",
+    claude_code.PROVIDER_ID: "Claude Code",
+    codex.PROVIDER_ID: "Codex",
+}
 
 
 def provider_label(provider: str) -> str:
@@ -70,10 +74,7 @@ def provider_reports(
     reports = [
         ProviderReport(
             provider=status.provider,
-            label={
-                SIMULATED_PROVIDER_ID: "Simulated provider",
-                claude_code.PROVIDER_ID: "Claude Code",
-            }.get(status.provider, status.provider),
+            label=_LABELS.get(status.provider, status.provider),
             installed=True,
             usable=status.availability == "available",
             readiness=f"{status.availability}. {status.detail}",
@@ -81,25 +82,31 @@ def provider_reports(
         )
         for status in statuses
     ]
-    if any(status.provider == claude_code.PROVIDER_ID for status in statuses):
-        return tuple(reports)
-    found = claude_code.find_installation(search_path)
-    gate = (
-        " Choose it in Planning (Ctrl+O) to check it."
-        if claude_code.PROVIDER_ID in offered
-        else " Live dispatch is disabled."  # Not registered in this workspace.
+    registered = {status.provider for status in statuses}
+    known_vendors = (
+        (claude_code.PROVIDER_ID, "Claude Code", claude_code.find_installation),
+        (codex.PROVIDER_ID, "Codex", codex.find_installation),
     )
-    reports.append(
-        ProviderReport(
-            provider=claude_code.PROVIDER_ID,
-            label="Claude Code",
-            installed=found is not None,
-            usable=False,  # Not registered with the workspace's dispatcher.
-            readiness=(
-                f"Found at {found}; not run, so version and sign-in are unknown.{gate}"
-                if found
-                else f"Not found on PATH.{gate}"
-            ),
+    for provider_id, label, finder in known_vendors:
+        if provider_id in registered:
+            continue
+        found = finder(search_path)
+        gate = (
+            " Choose it in Planning (Ctrl+O) to check it."
+            if provider_id in offered
+            else " Live dispatch is disabled."  # Not registered in this workspace.
         )
-    )
+        reports.append(
+            ProviderReport(
+                provider=provider_id,
+                label=label,
+                installed=found is not None,
+                usable=False,  # Not registered with the workspace's dispatcher.
+                readiness=(
+                    f"Found at {found}; not run, so version and sign-in are unknown.{gate}"
+                    if found
+                    else f"Not found on PATH.{gate}"
+                ),
+            )
+        )
     return tuple(reports)

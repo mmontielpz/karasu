@@ -73,6 +73,9 @@ OBSERVED_KEYS = (
     "config_sha256",
     "reply_bytes",
     "reply_shape",
+    "cached_input_units",
+    "cache_write_units",
+    "reasoning_units",
 )
 _UNKNOWN_WHEN_ABSENT = ("reply_shape", "output_units")  # Never guessed for a failed live run.
 
