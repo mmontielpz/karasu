@@ -44,8 +44,8 @@ from karusu.repository import RepositoryError, index_state
 from karusu.storage import WorkspaceStore
 
 # The accepted distribution (see the reuse manifest). The version string alone proves nothing.
-ACCEPTED_VERSION = "2.0.0.dev1"
-ACCEPTED_WHEEL_SHA256 = "0a1dfb2953b535a81b0072199ca7f77cb5244638836416ff75cd98f5509720f9"
+ACCEPTED_VERSION = "2.0.0.dev2"
+ACCEPTED_WHEEL_SHA256 = "36d202bcbc96047444acacee0a8e49188d0a9fc45632d82df0c10b65d1f568ba"
 # Runs the verified package with no site hooks, no user paths and no existing bytecode.
 _BOOTSTRAP = (
     "import runpy,sys; sys.path.append(sys.argv.pop(1)); "

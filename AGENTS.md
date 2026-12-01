@@ -33,7 +33,9 @@ reporting. These rules summarize AI-SDLC Lite at the revision recorded in the
 - Report `PASS` (completed and verified), `PARTIAL` (incomplete work or verification) or
   `BLOCKED` (cannot safely proceed). Use `UNKNOWN` for unavailable facts and measurements.
 - **Gate 2:** acceptance is a separate owner decision about an identified revision. Leave it
-  pending; never infer it from silence, a commit or a PASS.
+  pending; never infer it from silence, a commit or a PASS. Ordinary acceptance requires
+  `PASS`. Accepting an exact SHA authorizes its guarded merge
+  (`gh pr merge --match-head-commit`) and closure unless the owner withholds merge.
 
 Priority when trading off: outcome, then time, then tokens.
 
@@ -78,7 +80,7 @@ branch protection).
 
 Neither a PASS nor acceptance grants these:
 
-- Merge, tag, release, deploy or publish; creating a remote; changing visibility.
+- Merge before Gate 2; tag, release, deploy or publish; creating a remote; changing visibility.
 - Force push, branch deletion, or a push anywhere other than `work/*` and `preserve/*`.
   Standing authority (owner, 2026-12-01) covers commit and ordinary push to those two, inside
   an authorized mission, after screening for secrets and confidential material.
