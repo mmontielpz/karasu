@@ -1,0 +1,6 @@
+cff-version: 1.2.0
+message: Pre-alpha and unreleased. Cite the exact commit you used.
+title: "KARUSU: Your Agentic Development Workspace"
+type: software
+authors:
+  - name: "KARUSU contributors"
