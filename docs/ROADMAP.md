@@ -49,7 +49,7 @@ KARUSU-010 evidence, and its limits:
 
 | Mission | Scope | Status |
 | --- | --- | --- |
-| AI-SDLC-LITE-MULTIPROVIDER-QUALIFICATION-001 | Codex CLI and AGY as external engineering providers ([results](handoff/ENGINEERING-PROVIDERS.md)) | Authorized 2026-12-01; Codex PASS, AGY PARTIAL, within a narrow scope; acceptance pending |
+| AI-SDLC-LITE-MULTIPROVIDER-QUALIFICATION-001 | Codex CLI and AGY as external engineering providers ([results](handoff/ENGINEERING-PROVIDERS.md)) | Overall **PARTIAL**: Codex PASS within scope; AGY PARTIAL pending paid-credit control. Checkpoint `7689c0b` accepted 2026-12-01 as evidence and roadmap record, not as mission PASS |
 | KARUSU-PROFESSIONAL-FOUNDATION-001 | Next repository milestone: repository governance, GitHub Flow, engineering quality, OSS readiness, branding, official website, product documentation and architecture. Includes the 2026-12-01 roadmap updates | Roadmap updates drafted; remaining work needs its Gate 1. Authorizes no publication (Milestone D) |
 
 ## Adoption milestones

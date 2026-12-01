@@ -5,6 +5,10 @@ Method: AI-SDLC Lite `2.0.0.dev2`; rules in [AGENTS.md](../../AGENTS.md).
 
 ## Qualification, 2026-12-01, Linux x86-64
 
+**Overall: PARTIAL.** The owner accepted revision `7689c0b` as the evidence and roadmap
+checkpoint. That preserves the record; it does not promote the result or waive PASS-only
+mission acceptance. AGY stays PARTIAL until its paid-credit control is verified.
+
 One small mission each in a disposable repository (not KARUSU), non-interactive, operated by
 Claude Code. A provider process had no earlier chat.
 
