@@ -1,0 +1,59 @@
+{
+  "status": "candidate; owner visual approval required",
+  "width": 16,
+  "height": 16,
+  "palette": {
+    ".": null,
+    "K": "#151421",
+    "D": "#282638",
+    "M": "#49445F",
+    "L": "#817B9D",
+    "B": "#B9B5CB",
+    "R": "#FF4D9A",
+    "P": "#A52C70"
+  },
+  "rows": [
+    "........MMM.....",
+    ".....KDMMMMMD...",
+    ".....KMMDKKDMD..",
+    ".....MMD....KM..",
+    "....MMD..DD.DM..",
+    ".....KKK..KMLLBK",
+    "......DMKK.DMMLL",
+    "....DMDKM.K.....",
+    "...DMDKKKKKKD...",
+    "..DDKKDP.KK.M...",
+    ".DDDDPRK.KK.M...",
+    "...PRPK.KK.K....",
+    ".PPD..KK...K....",
+    "MM..............",
+    "......MD.KM.....",
+    ".....KMLDDMM...."
+  ],
+  "states": {
+    "idle": {
+      "sprite": "base",
+      "indicator": ""
+    },
+    "thinking": {
+      "sprite": "base",
+      "indicator": "…"
+    },
+    "working": {
+      "sprite": "base",
+      "indicator": "</>"
+    },
+    "verified": {
+      "sprite": "base",
+      "indicator": "✓"
+    },
+    "blocked": {
+      "sprite": "base",
+      "indicator": "!"
+    },
+    "sleeping": {
+      "sprite": "base",
+      "indicator": "Zz"
+    }
+  }
+}

@@ -1,13 +1,23 @@
 # KARUSU
 
+![KARUSU: Your Agentic Development Workspace.](assets/canonical/brand/readme-header.png)
+
 **Your Agentic Development Workspace.**
 
-An open-source, local-first, provider-agnostic Agentic Development Environment focused on
-efficient engineering workflows and minimal cognitive load.
+KARUSU is an **Intelligent Engineering Workspace**: open-source and local-first by intent,
+built for efficient, governed engineering with minimal cognitive load. The goal is maximum
+reliable autonomy with minimum necessary intervention.
 
-> **Status: pre-alpha.** The package, a minimal CLI, domain contracts, local persistence, a
-> provider contract and a Claude Code planning adapter exist. The adapter is tested offline
-> only and **live dispatch is disabled**. There is no workspace UI yet.
+The immediate MVP uses **Claude Code only**. Other providers come later, on the way to
+progressive provider independence ([product vision](docs/product/PRODUCT_VISION.md)).
+
+> **Status: pre-alpha.** Execution is **simulated** and your repository is only read. Planning
+> is simulated by default. A **live Claude Code planner without tools** is **disabled unless
+> you start with `--live-planning`**, and each request is confirmed ([provider operation](docs/product/PROVIDERS.md)). Its
+> configuration was qualified outside the product; the product path awaits live validation. A verified
+> mission attempt is proven offline with test providers
+> ([ADR-008](docs/architecture/ADR-008-GOVERNED-ATTEMPT.md)); the workspace cannot run it.
+> Autonomous engineering is a target, not a current capability.
 >
 > **License: none granted yet.** Apache-2.0 is proposed and awaits owner authorization. The
 > repository is private; "open-source" describes the intended product, not its current terms.
@@ -21,8 +31,37 @@ efficient engineering workflows and minimal cognitive load.
 
 ```sh
 uv sync
-uv run karusu --version
+uv run karusu                      # the workspace of the current Git repository
+uv run karusu --workspace DIR      # another repository
+uv run karusu --live-planning      # offer the live planner (not yet validated)
 uv run karusu --help
+```
+
+| Keys | Do |
+| --- | --- |
+| `F2` `F3` `F4` | Dual, Quad, Focus |
+| `F5` `F6` `F7` `F8` | Execution, Planning, Workspace, Environment |
+| `Enter`, `Ctrl+J`, `Esc` | In Planning: send, new line, cancel the request |
+| `Ctrl+T`, `v` | Check processes after an unconfirmed cleanup; switch the activity pane |
+| `Ctrl+N` | In Planning: propose a mission |
+| `a`, `r`, `x`, `y`, `n` | In Execution: authorize, run, stop, accept, reject |
+| `F1`, `Ctrl+Q` | All keys, quit |
+
+Only a passing result can be accepted. Simulated results are partial, so they can only be
+rejected or cancelled.
+
+State is kept outside the repository, under `$XDG_STATE_HOME/karusu` or
+`~/.local/state/karusu` (`--state-dir` changes it). The planning conversation is saved there.
+Linux is the only tested platform.
+
+## Visual identity
+
+The owner's branding reference is the visual authority: see the
+[asset gallery](assets/README.md), or run:
+
+```sh
+uv run python -m karusu.design show
+uv run python -m karusu.ui.preview
 ```
 
 ## Development
@@ -38,12 +77,20 @@ uv run ruff format --check .
 | Document | Answers |
 | --- | --- |
 | [Product vision](docs/product/PRODUCT_VISION.md) | What KARUSU is and why |
+| [Provider operation](docs/product/PROVIDERS.md) | Compatibility, sign-in and limits of live providers |
 | [Design system](docs/product/DESIGN_SYSTEM.md) | How it looks and behaves |
+| [Workspace screenshots](docs/product/reviews/karusu-008/README.md) | What the workspace looks like |
+| [Asset provenance](docs/product/ASSET_PROVENANCE.md) | Where artwork comes from |
+| [Workspace requirements](docs/product/WORKSPACE_REQUIREMENTS.md) | Dual, Quad and Focus layouts to come |
 | [Architecture](docs/architecture/ARCHITECTURE.md) | How it is structured |
 | [ADR-001](docs/architecture/ADR-001-MVP-FOUNDATION.md) | Why the MVP is built this way |
 | [ADR-002](docs/architecture/ADR-002-DOMAIN-AND-PERSISTENCE.md) | Domain contracts, persistence and limits |
 | [ADR-003](docs/architecture/ADR-003-PROVIDER-FOUNDATION.md) | Provider contract, dispatch and refinements |
 | [ADR-004](docs/architecture/ADR-004-CLAUDE-CODE-PLANNING.md) | Claude Code adapter, safety and live readiness |
+| [ADR-005](docs/architecture/ADR-005-VISUAL-IDENTITY.md) | Visual identity and presentation layers |
+| [ADR-006](docs/architecture/ADR-006-CANONICAL-BRANDING.md) | Canonical artwork and state mapping |
+| [ADR-007](docs/architecture/ADR-007-WORKSPACE.md) | The interactive workspace |
+| [ADR-008](docs/architecture/ADR-008-GOVERNED-ATTEMPT.md) | Attempts verified by AI-SDLC Lite |
 | [Reuse assessment](docs/architecture/REUSE_ASSESSMENT.md) | What earlier implementations offer |
 | [Reuse manifest](docs/architecture/REUSE_MANIFEST.md) | Where external code may come from |
 | [Roadmap](docs/ROADMAP.md) | What happens next |

@@ -9,9 +9,11 @@ from karusu.storage.errors import (
     StorageError,
     WorkspaceMismatchError,
 )
+from karusu.storage.runs import CleanupBlock
 from karusu.storage.store import WorkspaceStore
 
 __all__ = [
+    "CleanupBlock",
     "ConflictError",
     "InvalidStoreError",
     "NotFoundError",

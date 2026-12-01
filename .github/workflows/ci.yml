@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  full:
+    # 22.04 lets bubblewrap create user namespaces without changing runner security settings.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    env:
+      UV_PYTHON: "3.12"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Sandbox must work (no silent skips)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bubblewrap
+          /usr/bin/bwrap --unshare-all --die-with-parent --ro-bind / / /bin/true
+      - run: pipx install uv==0.13.10
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pytest -rs --junitxml=junit.xml
+      - name: Fail if any test was skipped
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import sys, xml.etree.ElementTree as ET
+          suite = ET.parse("junit.xml").getroot().find("testsuite")
+          counts = {k: suite.get(k) for k in ("tests", "failures", "errors", "skipped")}
+          print(counts)
+          sys.exit(counts["skipped"] != "0" or counts["tests"] == "0")
+          PY

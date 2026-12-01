@@ -8,8 +8,14 @@ import json
 import os
 import signal
 import sys
+import tempfile
 import time
 from pathlib import Path
+from typing import Any
+
+from karusu.domain import ErrorCode
+from karusu.providers import ProviderError
+from karusu.providers.claude_code import ClaudeCodeProvider
 
 _REAL_KILL = os.kill  # Tests may patch `os.kill`; cleanup must not be affected.
 SESSION = "11111111-2222-3333-4444-555555555555"
@@ -18,7 +24,6 @@ OTHER_SESSION = "99999999-2222-3333-4444-555555555555"
 # Written out independently of the adapter, so a dropped flag is noticed.
 SYNTHETIC_FLAGS = (
     "--print",
-    "--resume",
     "--verbose",
     "--restricted",
     "--safe-mode",
@@ -31,12 +36,18 @@ SYNTHETIC_FLAGS = (
     "--tools",
     "--disallowedTools",
     "--settings",
+    "--no-session-persistence",
+    "--model",
+    "--max-budget-usd",
 )
+PLAN = json.dumps({"summary": "A small parser.", "steps": ["Write it"], "risks": ["Ambiguity"]})
+RENDERED = "A small parser.\n\nSteps\n  1. Write it\n\nRisks\n  - Ambiguity"
+SUBSCRIPTION = {"loggedIn": True, "authMethod": "claude.ai", "apiProvider": "firstParty"}
 
 
 def synthetic_help(*, without: str = "") -> str:
     lines = [f"  {flag}   synthetic option" for flag in SYNTHETIC_FLAGS if flag != without]
-    return "\n".join([*lines, '  choices: "dontAsk", "none"'])
+    return "\n".join([*lines, '  choices: "manual", "none"'])
 
 
 def init(session: str = SESSION, **changes: object) -> dict:
@@ -44,10 +55,14 @@ def init(session: str = SESSION, **changes: object) -> dict:
         "type": "system",
         "subtype": "init",
         "session_id": session,
-        "tools": ["Read", "Grep", "Glob"],
+        "tools": [],
         "mcp_servers": [],
-        "plugins": [],
-        "permissionMode": "dontAsk",
+        "plugins": [{"name": "cc-plugin-privacy", "source": "cc-plugin-privacy@builtin"}],
+        "skills": [],
+        "permissionMode": "default",
+        "apiKeySource": "none",
+        "model": "claude-sonnet-5-5",
+        "claude_code_version": "2.1.333",
     } | changes
 
 
@@ -55,7 +70,7 @@ def assistant(*blocks: dict, **changes: object) -> dict:
     return {"type": "assistant", "message": {"content": list(blocks)}} | changes
 
 
-def text(value: str = "Here is a plan.") -> dict:
+def text(value: str = PLAN) -> dict:
     return {"type": "text", "text": value}
 
 
@@ -69,7 +84,7 @@ def result(session: str = SESSION, **changes: object) -> dict:
         "subtype": "success",
         "is_error": False,
         "session_id": session,
-        "result": "Final plan",
+        "result": PLAN,
         "duration_ms": 1200,
         "total_cost_usd": 0.25,
         "usage": {"input_tokens": 100, "output_tokens": 20},
@@ -77,7 +92,7 @@ def result(session: str = SESSION, **changes: object) -> dict:
     } | changes
 
 
-SUCCESS = (init(), assistant(text(), tool()), {"type": "user"}, result())
+SUCCESS = (init(), assistant(text()), result())
 
 _SCRIPT = """
 import json, os, signal, subprocess, sys, time
@@ -143,17 +158,42 @@ def alive(pid: int) -> bool:
     return state not in ("Z", "X")
 
 
+def _temporary(path: Path) -> bool:
+    return Path(path).resolve().is_relative_to(Path(tempfile.gettempdir()).resolve())
+
+
+class DoubleProvider(ClaudeCodeProvider):
+    """The adapter around a double: no sandbox and no binary pin, so it exists only here.
+
+    It accepts one script in a temporary directory, a temporary sign-in directory and an
+    explicit environment, so it cannot reach a real executable or a real sign-in.
+    """
+
+    def __init__(self, double: "CliDouble", executable: str | None, **options: Any) -> None:
+        assert _temporary(double.path) and _temporary(options["config_directory"])
+        assert options["environ"] is not None
+        self._double = double.path.resolve()
+        super().__init__(executable, **{"enabled": True} | options)
+
+    def _identify(self, executable: Path) -> str:
+        if executable != self._double:
+            raise ProviderError(ErrorCode.UNSUPPORTED_CAPABILITY, "not this test's double")
+        return "test-double"
+
+    def _command(self, executable: Path, arguments: list[str], environment: Any, **_: Any) -> list:
+        return [str(executable), *arguments]
+
+
 class CliDouble:
-    def __init__(self, directory: Path, *, offline: bool = True, name: str = "claude") -> None:
+    def __init__(self, directory: Path, *, name: str = "claude") -> None:
         directory.mkdir(parents=True, exist_ok=True)
         self.path = directory / name
-        marker = "# karusu-offline-double\n" if offline else ""
-        self.path.write_text(f"#!{sys.executable}\n{marker}{_SCRIPT}", encoding="utf-8")
+        self.path.write_text(f"#!{sys.executable}\n{_SCRIPT}", encoding="utf-8")
         self.path.chmod(0o755)
         self.config: dict = {
-            "version": "2.1.332 (Claude Code)",
+            "version": "2.1.333 (Claude Code)",
             "help": synthetic_help(),
-            "auth": '{"loggedIn": true, "email": "person@example.invalid"}',
+            "auth": json.dumps(SUBSCRIPTION | {"email": "person@example.invalid"}),
             "probe_hang": False,
             "ignore_sigterm": False,
             "children": [],

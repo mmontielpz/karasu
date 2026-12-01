@@ -27,22 +27,48 @@ def is_within(module: str, package: str) -> bool:
 
 
 @pytest.mark.parametrize(
-    ("package", "internal"),
+    ("package", "allowed_packages"),
     [
         ("domain", ("karusu.domain",)),
         ("storage", ("karusu.domain", "karusu.storage")),
         ("providers", ("karusu.domain", "karusu.providers")),
+        ("design", ("karusu.design",)),
+        (
+            "app",
+            (
+                "karusu.app",
+                "karusu.dispatch",
+                "karusu.domain",
+                "karusu.environment",
+                "karusu.providers",
+                "karusu.repository",
+                "karusu.storage",
+            ),
+        ),
+        # The UI never reaches storage or providers: only the application layer and the
+        # event and domain types it passes through.
+        (
+            "ui",
+            (
+                "textual",
+                "karusu.app",
+                "karusu.design",
+                "karusu.dispatch",
+                "karusu.domain",
+                "karusu.ui",
+            ),
+        ),
     ],
 )
 def test_layers_import_only_the_standard_library_and_allowed_packages(
-    package: str, internal: tuple[str, ...]
+    package: str, allowed_packages: tuple[str, ...]
 ) -> None:
     files = list((SOURCE / package).rglob("*.py"))
     assert files
     for path in files:
         for module in imported_modules(path):
             allowed = module.split(".")[0] in sys.stdlib_module_names or any(
-                is_within(module, name) for name in internal
+                is_within(module, name) for name in allowed_packages
             )
             assert allowed, f"{path.name} may not import {module}"
 
@@ -58,10 +84,67 @@ def test_domain_loads_without_persistence_or_ui() -> None:
     assert (result.returncode, result.stdout) == (0, "[]\n")
 
 
+def test_design_loads_without_a_ui_toolkit() -> None:
+    code = (
+        "import sys, karusu.design.assets; "
+        "print(sorted({'rich', 'textual', 'karusu.domain'} & set(sys.modules)))"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, timeout=30
+    )
+    assert (result.returncode, result.stdout) == (0, "[]\n")
+
+
+def test_only_the_ui_imports_the_ui_toolkit() -> None:
+    for path in SOURCE.rglob("*.py"):
+        if SOURCE / "ui" not in path.parents:
+            toolkit = [m for m in imported_modules(path) if is_within(m, "textual")]
+            assert not toolkit, path.relative_to(SOURCE)
+
+
 def test_domain_and_dispatch_name_no_vendor() -> None:
     vendors = ("claude", "anthropic", "codex", "openai", "gemini", "kern")
-    paths = [*(SOURCE / "domain").glob("*.py"), *(SOURCE / "providers").glob("*.py")]
-    assert (SOURCE / "providers" / "claude_code").is_dir()  # Vendor knowledge lives only here.
-    for path in [*paths, SOURCE / "dispatch.py"]:
+    layers = ("domain", "providers", "design", "ui")
+    vendor_code = SOURCE / "providers" / "claude_code"  # Vendor knowledge lives only here,
+    assert vendor_code.is_dir()  # and in the composition point, `app/providers.py`.
+    paths = [
+        path
+        for layer in layers
+        for path in (SOURCE / layer).rglob("*.py")
+        if vendor_code not in path.parents
+    ]
+    singles = ("dispatch.py", "repository.py", "environment.py")
+    for path in [*paths, *(SOURCE / name for name in singles)]:
         words = set(re.findall(r"[a-z]+", path.read_text(encoding="utf-8").lower()))
         assert not words & set(vendors), path.name
+
+
+@pytest.mark.parametrize(
+    ("module", "internal"),
+    [("repository.py", ()), ("environment.py", ("karusu.repository",))],
+)
+def test_inspection_depends_only_on_the_standard_library(
+    module: str, internal: tuple[str, ...]
+) -> None:
+    for name in imported_modules(SOURCE / module):
+        assert name.split(".")[0] in sys.stdlib_module_names or name in internal, name
+
+
+def test_processes_start_only_in_known_places_and_never_through_a_shell() -> None:
+    starts = re.compile(r"create_subprocess|subprocess\.(run|Popen|call|check_)|os\.(exec|spawn)")
+    shell = re.compile(r"create_subprocess_shell|shell\s*=\s*True|os\.(system|popen)\(")
+    starters, shells = set(), []
+    for path in SOURCE.rglob("*.py"):
+        text = path.read_text(encoding="utf-8")
+        name = path.relative_to(SOURCE).as_posix()
+        if starts.search(text):
+            starters.add(name)
+        if shell.search(text):
+            shells.append(name)
+    assert shells == []
+    # The third replaces itself with the CLI inside the sandbox (ADR-004); nothing else.
+    assert starters == {
+        "repository.py",
+        "providers/process.py",
+        "providers/claude_code/relay.py",
+    }

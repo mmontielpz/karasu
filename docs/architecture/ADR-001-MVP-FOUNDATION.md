@@ -2,7 +2,9 @@
 
 - Date: 2026-11-29
 - Mission: KARUSU-003
-- Status: **Accepted**, except licensing, which is **Proposed**
+- Status: **Accepted**, except licensing, which is **Proposed**; decision 7 is
+  [amended](#amendment-karusu-008b) and then
+  [amended again](#amendment-product-strategy-alignment)
 
 ## Context
 
@@ -41,3 +43,29 @@ license metadata, and the `Private :: Do Not Upload` classifier blocks PyPI publ
 - Boundaries are conventions until code and import checks enforce them.
 - Provider neutrality must be proven when a second provider arrives.
 - Reuse is blocked until the [reuse manifest](REUSE_MANIFEST.md) requirements are met.
+
+## Amendment (KARUSU-008B)
+
+Owner decisions of 2026-11-30 (KARUSU-CHECKPOINT-001 and the KARUSU-008B authorization)
+replace decision 7:
+
+- Claude Code and Codex are both in the MVP scope. Claude Code remains first.
+- AGY is deferred until Claude Code and Codex interoperability is established.
+- KERN integration comes later.
+
+This changes scope only. No Codex adapter exists, and live dispatch stays disabled.
+
+## Amendment (product strategy alignment)
+
+Owner decisions of 2026-11-30 (Gate 1 of the product strategy alignment mission) supersede
+the provider scope of the KARUSU-008B amendment:
+
+- Claude Code is the **only** provider of the immediate MVP.
+- Codex is deferred to capability generation G3, and AGY to G4.
+- Hybrid cloud and local model execution is G5.
+- Provider-independent engineering capabilities, with potential KERN interoperability, are G6.
+
+The generations are defined in the [product vision](../product/PRODUCT_VISION.md). The
+provider contract stays vendor-neutral. This changes scope only: no live provider is
+qualified, and live dispatch stays disabled. A provider version is a compatibility
+condition: support is widened only with recorded evidence.

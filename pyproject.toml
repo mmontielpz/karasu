@@ -34,6 +34,7 @@ testpaths = ["tests"]
 addopts = ["-ra", "--strict-markers", "--strict-config"]
 filterwarnings = ["error"]
 xfail_strict = true
+markers = ["slow: process, sandbox or interface tests; skipped by the fast local run"]
 
 [tool.ruff]
 line-length = 100

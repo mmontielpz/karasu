@@ -5,8 +5,8 @@ and authentication. KARUSU never passes it a credential and never reads one.
 """
 
 import re
-from collections.abc import AsyncGenerator
-from dataclasses import dataclass
+from collections.abc import AsyncGenerator, Mapping
+from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Protocol
 
@@ -73,6 +73,28 @@ class ContextEntry:
     sha256: str | None = None
 
 
+class CleanupLedger:
+    """Which sandboxes a run opened, and which were then proved to be empty.
+
+    An adapter names a sandbox before starting anything in it and marks it proved only after an
+    independent look found no process. Anything opened and not proved is unconfirmed, however
+    the run ended: a finished or cancelled task proves nothing.
+    """
+
+    def __init__(self) -> None:
+        self._unproved: set[str] = set()
+
+    def opening(self, marker: str) -> None:
+        self._unproved.add(marker)
+
+    def proved(self, marker: str) -> None:
+        self._unproved.discard(marker)
+
+    @property
+    def clean(self) -> bool:
+        return not self._unproved
+
+
 @dataclass(frozen=True, kw_only=True)
 class RunRequest:
     """Everything an adapter receives. Execution fields come only from the approved scope."""
@@ -89,6 +111,12 @@ class RunRequest:
     context: tuple[ContextEntry, ...] = ()
     briefs: tuple[str, ...] = ()
     continue_from: str | None = None
+    # Facts the adapter learns while running (identity, reason, sizes, cleanup time). They
+    # survive every ending, including cancellation, and never hold provider content.
+    observed: dict[str, str | int] = field(default_factory=dict, compare=False)
+    ledger: CleanupLedger = field(default_factory=CleanupLedger, compare=False)
+    # What a person confirmed for a live run: payload digest and provider identity.
+    confirmed: Mapping[str, str] = field(default_factory=dict, compare=False)
 
 
 class ProviderEventKind(StrEnum):
@@ -145,8 +173,9 @@ class ProviderError(Exception):
 class StopUnconfirmed(ProviderError):
     """The adapter could not confirm that all work it started has ended."""
 
-    def __init__(self, message: str = "") -> None:
+    def __init__(self, message: str = "", marker: str = "") -> None:
         super().__init__(ErrorCode.PROVIDER_FAILURE, message)
+        self.marker = marker  # The sandbox that could not be proved empty.
 
 
 class Provider(Protocol):

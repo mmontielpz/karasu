@@ -37,12 +37,14 @@ class FakeProvider:
         *script: Step,
         provider_id: str = "fake",
         status: ProviderStatus | None = None,
+        delay: float = 0.0,  # Seconds before each step, so a stream can be watched.
     ) -> None:
         self.provider_id = provider_id
         self.script: tuple[Step, ...] = script or (ProviderOutcome(text="done"),)
         self.reported = status or full_status(provider_id)
         self.requests: list[RunRequest] = []
         self.stopped = 0
+        self.delay = delay
 
     async def status(self) -> ProviderStatus:
         return self.reported
@@ -53,7 +55,7 @@ class FakeProvider:
         self.requests.append(request)
         try:
             for step in self.script:
-                await asyncio.sleep(0)
+                await asyncio.sleep(self.delay)
                 if step is HANG:
                     await asyncio.Event().wait()
                 elif isinstance(step, Exception):

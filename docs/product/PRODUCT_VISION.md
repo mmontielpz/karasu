@@ -2,8 +2,28 @@
 
 **KARUSU: Your Agentic Development Workspace.**
 
-An open-source, local-first, provider-agnostic Agentic Development Environment focused on
-efficient engineering workflows and minimal cognitive load.
+KARUSU is an **Intelligent Engineering Workspace**: open-source and local-first by intent,
+built for efficient, governed engineering with minimal cognitive load.
+
+Empower individuals and engineering teams to build, evolve and maintain software products
+through efficient, governed, adaptive and increasingly autonomous AI engineering.
+
+**North Star: maximum reliable autonomy, minimum necessary intervention.**
+
+This page describes direction. What exists today is stated in the
+[README](../../README.md) and the [roadmap](../ROADMAP.md).
+
+## Strategic direction
+
+1. **Claude Code first.** It is the only provider of the immediate MVP.
+2. **Product engineering second.** TAKO is the first strategic product to be developed
+   through KARUSU.
+3. **Multi-provider expansion later.**
+4. **Progressive provider independence.**
+
+KARUSU evolves through real product development and observed developer experience needs. Real
+engineering work is the source of priorities: observations, quality outcomes, resource usage,
+human interventions, failures and rework. Improvements are claimed only when measured.
 
 ## Core experience
 
@@ -19,17 +39,62 @@ One workspace, two complementary sides:
 - Planning and execution run in **independent sessions**.
 - They share **persistent engineering context** only through **explicit contracts**.
 - Interaction is **keyboard-first**, with **progressive disclosure** of detail.
-- Identity: Obsidian Rose palette and an original pixel-art raven mascot
+- Layouts: Dual by default, Quad and Focus
+  ([workspace requirements](WORKSPACE_REQUIREMENTS.md)).
+- Identity: Obsidian Rose palette and the KARUSU pixel-art raven
   (see the [design system](DESIGN_SYSTEM.md)).
 
 ## Principles
 
 | Principle | Meaning |
 | --- | --- |
-| Local-first | KARUSU keeps its state on the user's machine and needs no KARUSU cloud service. A chosen provider may still call its own service. |
-| Provider-agnostic | Core behavior does not depend on one vendor. Claude Code is first; Codex and KERN come later. |
-| Low cognitive load | Show what needs attention; keep the rest one keystroke away. |
-| Governed | AI-SDLC Lite: bounded scope, observable execution, verified outcomes. |
+| Product-driven engineering | Real product needs decide what is built next. |
+| Engineering excellence | AI-SDLC Lite: bounded scope, observable execution, verified outcomes. |
+| Developer experience first | Show what needs attention; keep the rest one keystroke away. |
+| Progressive autonomy | Autonomy widens only as evidence of reliability accumulates. |
+| Minimum sufficient intelligence | Use no more model, context or process than the work needs. |
+| Experience-driven improvement | Change KARUSU in response to what real use shows. |
+| Provider independence | A goal reached progressively. Today the MVP depends on one provider; core contracts stay vendor-neutral. |
+| Local-first engineering | KARUSU keeps its state on the user's machine and needs no KARUSU cloud service. A chosen provider may still call its own service. |
+| Human authority | People authorize scope and accept results. A passing check grants neither. |
+
+## Capability generations
+
+Strategic groups of capability. They are not release version numbers.
+
+| Generation | Capability |
+| --- | --- |
+| G0 | Governance foundation |
+| G1 | Claude Code native engineering |
+| G2 | Product engineering and developer experience, starting with TAKO |
+| G3 | Claude Code and Codex collaboration |
+| G4 | Multi-provider engineering, including AGY |
+| G5 | Hybrid cloud and local model execution |
+| G6 | Provider-independent engineering capabilities, with potential KERN interoperability |
+| G7 | Adaptive autonomous engineering |
+
+Existing missions are mapped to generations in the [roadmap](../ROADMAP.md).
+
+## Autonomy levels
+
+Autonomy is how much engineering work proceeds reliably without human intervention. It is
+separate from the number of providers and from model independence.
+
+| Level | Name |
+| --- | --- |
+| L0 | Manual engineering |
+| L1 | AI-assisted engineering |
+| L2 | Delegated engineering |
+| L3 | Governed autonomous engineering |
+| L4 | Collaborative agentic engineering |
+| L5 | Adaptive engineering intelligence |
+| L6 | Autonomous engineering organization |
+
+These levels are proposed. The immediate target is demonstrated **L3 with Claude Code**.
+**KARUSU has not achieved L3**: execution is simulated, and live use is limited to
+tool-free planning that awaits validation. The first
+operational confidence criteria for L3 are
+[Milestone C](../ROADMAP.md#adoption-milestones).
 
 ## MVP non-goals
 
@@ -37,3 +102,4 @@ One workspace, two complementary sides:
 - A custom inference engine.
 - Dependence on the complete T-Runtime.
 - Providers other than Claude Code.
+- Hybrid or local model execution.

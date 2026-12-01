@@ -1,3 +1,5 @@
+import os
+import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -16,10 +18,19 @@ from karusu.domain import (
     SessionKind,
     Workspace,
 )
+from karusu.providers import instance
 from karusu.storage import WorkspaceStore
 
 HUMAN = Actor(ActorKind.HUMAN, "owner")
 AGENT = Actor(ActorKind.AGENT, "agent")
+
+
+@pytest.fixture(autouse=True)
+def own_live_claim(monkeypatch: pytest.MonkeyPatch) -> str:
+    """Each test claims its own name, so it never contends with a running KARUSU."""
+    name = f"karusu-test-{os.getpid()}-{uuid.uuid4().hex}"
+    monkeypatch.setattr(instance, "DEFAULT_NAME", name)
+    return name
 
 
 def make_workspace(root: Path, name: str = "demo") -> Workspace:
@@ -62,6 +73,12 @@ def planning_session(store: WorkspaceStore) -> AgentSession:
     session = AgentSession(workspace_id=store.workspace.id, kind=SessionKind.PLANNING)
     store.add_session(session)
     return session
+
+
+@pytest.fixture(autouse=True)
+def isolated_state(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch):
+    """No test may touch the real user state directory."""
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path_factory.mktemp("xdg-state")))
 
 
 @pytest.fixture
