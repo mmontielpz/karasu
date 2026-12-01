@@ -14,7 +14,8 @@ progressive provider independence ([product vision](docs/product/PRODUCT_VISION.
 > **Status: pre-alpha.** Execution is **simulated** and your repository is only read. Planning
 > is simulated by default. A **live Claude Code planner without tools** is **disabled unless
 > you start with `--live-planning`**, and each request is confirmed ([provider operation](docs/product/PROVIDERS.md)). Its
-> configuration was qualified outside the product; the product path awaits live validation. A verified
+> configuration was qualified outside the product, and the product path was validated once
+> within a narrow scope ([roadmap](docs/ROADMAP.md#completed)). A verified
 > mission attempt is proven offline with test providers
 > ([ADR-008](docs/architecture/ADR-008-GOVERNED-ATTEMPT.md)); the workspace cannot run it.
 > Autonomous engineering is a target, not a current capability.
@@ -33,7 +34,7 @@ progressive provider independence ([product vision](docs/product/PRODUCT_VISION.
 uv sync
 uv run karusu                      # the workspace of the current Git repository
 uv run karusu --workspace DIR      # another repository
-uv run karusu --live-planning      # offer the live planner (not yet validated)
+uv run karusu --live-planning      # offer the live planner (narrowly validated)
 uv run karusu --help
 ```
 
