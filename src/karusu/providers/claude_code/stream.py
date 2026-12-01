@@ -1,32 +1,21 @@
-"""Normalize `--output-format stream-json` lines, failing closed on anything unsafe.
+"""Normalize `--output-format stream-json` lines, failing closed on anything unexpected.
 
-Message shapes follow the public Agent SDK documentation. They are tested only against
-synthetic fixtures.
+The accepted start-up report is the one observed live (ADR-004). Planning has no tools, so
+any tool activity ends the run.
 """
 
 import json
 import math
-import re
 
 from karusu.domain import ErrorCode, Usage
-from karusu.providers.contract import (
-    ProviderError,
-    ProviderEvent,
-    ProviderEventKind,
-    ProviderOutcome,
-)
+from karusu.providers.contract import ProviderError, ProviderOutcome
 
-READ_ONLY_TOOLS = ("Read", "Grep", "Glob")
-# Documented as present whatever `--tools` says. It can only end the conversation.
-_HARMLESS_TOOLS = frozenset({"EndConversation"})
-_SESSION_ID = re.compile(r"[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
+VERSION = "2.1.333"
+MODEL = "claude-sonnet-5-5"
+KEPT_PLUGIN = "cc-plugin-privacy@builtin"  # A security plugin; it must be present, alone.
 
 _AUTH_ERRORS = frozenset({"authentication_failed", "oauth_org_not_allowed", "account_on_hold"})
 _LIMIT_ERRORS = frozenset({"rate_limit", "overloaded"})
-
-
-def is_session_id(value: object) -> bool:
-    return isinstance(value, str) and _SESSION_ID.fullmatch(value) is not None
 
 
 def _malformed(what: str) -> ProviderError:
@@ -34,32 +23,25 @@ def _malformed(what: str) -> ProviderError:
 
 
 def _violation(what: str) -> ProviderError:
-    return ProviderError(ErrorCode.POLICY_VIOLATION, f"read-only policy not upheld: {what}")
+    return ProviderError(ErrorCode.POLICY_VIOLATION, f"planning policy not upheld: {what}")
 
 
 def _count(value: object) -> int | None:
     return value if type(value) is int and value >= 0 else None
 
 
-def _denial(name: object) -> ProviderEvent:
-    safe = isinstance(name, str) and re.fullmatch(r"[A-Za-z0-9_.:-]{1,64}", name)
-    return ProviderEvent(ProviderEventKind.PERMISSION_DENIED, name=name if safe else "unknown")
-
-
 class StreamParser:
     """Feed it one line at a time; `outcome` is set once the terminal message arrives."""
 
-    def __init__(self, *, resumed: str | None = None) -> None:
+    def __init__(self) -> None:
         self.outcome: ProviderOutcome | None = None
         self.ignored = 0
-        self._resumed = resumed
         self._session_id: str | None = None
         self._api_error: str | None = None
-        self._denied: set[str] = set()
 
-    def feed(self, line: bytes) -> list[ProviderEvent]:
+    def feed(self, line: bytes) -> None:
         if not line.strip():
-            return []
+            return
         try:
             message = json.loads(line.decode("utf-8"))
         except (UnicodeDecodeError, ValueError, RecursionError) as error:
@@ -67,56 +49,48 @@ class StreamParser:
         if not isinstance(message, dict) or not isinstance(message.get("type"), str):
             raise _malformed("a line is not a typed object")
         kind = message["type"]
-        if kind == "system":
-            return self._system(message)
-        if kind == "assistant":
-            return self._assistant(message)
-        if kind == "result":
-            return self._result(message)
-        self.ignored += 1  # Tool results, partial output, rate limit notices, future types.
-        return []
-
-    def _system(self, message: dict) -> list[ProviderEvent]:
-        subtype = message.get("subtype")
-        if subtype == "init":
+        if kind == "system" and message.get("subtype") == "init":
             self._attest(message)
-            return []
-        if subtype == "permission_denied":
-            self._require_init()
-            if isinstance(message.get("tool_use_id"), str):
-                self._denied.add(message["tool_use_id"])
-            return [_denial(message.get("tool_name"))]
-        self.ignored += 1
-        return []
+        elif kind == "system" and message.get("subtype") == "permission_denied":
+            raise _violation("a tool was requested")
+        elif kind == "assistant":
+            self._assistant(message)
+        elif kind == "result":
+            self._result(message)
+        else:
+            self.ignored += 1  # Progress, rate limit notices, future types.
 
     def _attest(self, message: dict) -> None:
         """Check what the CLI says it enabled before trusting anything it does."""
         if self._session_id is not None:
             raise _malformed("repeated initialization")
-        tools, servers = message.get("tools"), message.get("mcp_servers")
-        if not isinstance(tools, list) or not all(isinstance(tool, str) for tool in tools):
-            raise _violation("tool list not reported")
-        if set(tools) - set(READ_ONLY_TOOLS) - _HARMLESS_TOOLS:
-            raise _violation("unexpected tools are enabled")
-        if servers != []:
+        if message.get("tools") != []:
+            raise _violation("tools are enabled or not reported")
+        if message.get("mcp_servers") != []:
             raise _violation("external servers are enabled or not reported")
-        if message.get("plugins", []) != []:
-            raise _violation("plugins are loaded")
-        if message.get("permissionMode") != "dontAsk":
+        plugins = message.get("plugins")
+        if not isinstance(plugins, list) or [
+            p.get("source") if isinstance(p, dict) else None for p in plugins
+        ] != [KEPT_PLUGIN]:
+            raise _violation("the loaded plugins are not exactly the security plugin")
+        if message.get("skills", []) != []:
+            raise _violation("skills are loaded")
+        if message.get("permissionMode") != "default":
             raise _violation("unexpected permission mode")
+        if message.get("apiKeySource") != "none":
+            raise _violation("an API key is in use")
+        if message.get("model") != MODEL:
+            raise _violation("unexpected model")
+        if message.get("claude_code_version") != VERSION:
+            raise _violation("unexpected CLI version")
         session_id = message.get("session_id")
-        if not is_session_id(session_id):
+        if not isinstance(session_id, str) or not session_id:
             raise _malformed("no session identifier")
-        if self._resumed is not None and session_id != self._resumed:
-            raise _malformed("a different session was resumed")
         self._session_id = session_id
 
-    def _require_init(self) -> None:
+    def _assistant(self, message: dict) -> None:
         if self._session_id is None:
-            raise _violation("activity before the tool policy was reported")
-
-    def _assistant(self, message: dict) -> list[ProviderEvent]:
-        self._require_init()
+            raise _violation("activity before the configuration was reported")
         if message.get("parent_tool_use_id") is not None:
             raise _violation("a delegated agent is active")
         if isinstance(message.get("error"), str):
@@ -125,43 +99,30 @@ class StreamParser:
         content = body.get("content") if isinstance(body, dict) else None
         if not isinstance(content, list):
             raise _malformed("assistant message without content")
-        events = []
         for block in content:
             if not isinstance(block, dict) or not isinstance(block.get("type"), str):
                 raise _malformed("untyped content block")
-            if block["type"] == "text":
-                if not isinstance(block.get("text"), str):
-                    raise _malformed("text block without text")
-                events.append(ProviderEvent(ProviderEventKind.TEXT, text=block["text"]))
-            elif block["type"].endswith("tool_use"):
-                name = block.get("name")
-                if block["type"] != "tool_use" or name not in READ_ONLY_TOOLS:
-                    raise _violation("a tool outside the read-only set was requested")
-                events.append(ProviderEvent(ProviderEventKind.TOOL_USE, name=name))
-        return events
+            if block["type"].endswith("tool_use"):
+                raise _violation("a tool was requested")
+            if block["type"] == "text" and not isinstance(block.get("text"), str):
+                raise _malformed("text block without text")
 
-    def _result(self, message: dict) -> list[ProviderEvent]:
+    def _result(self, message: dict) -> None:
         subtype, failed = message.get("subtype"), message.get("is_error")
-        session_id = message.get("session_id")
         if not isinstance(subtype, str) or not isinstance(failed, bool):
             raise _malformed("incomplete result")
         failed = failed or subtype != "success"
         if self._session_id is None:
             # A startup failure may report a result without ever initializing.
             if not failed:
-                raise _violation("success without a reported tool policy")
-            session_id = None
-        elif session_id != self._session_id:
+                raise _violation("success without a reported configuration")
+        elif message.get("session_id") != self._session_id:
             raise _malformed("result belongs to another session")
-        denials = message.get("permission_denials", [])
-        if not isinstance(denials, list) or not all(isinstance(d, dict) for d in denials):
-            raise _malformed("unreadable permission denials")
-        # The result is the authoritative list; report those not already announced.
-        events = [
-            _denial(d.get("tool_name"))
-            for d in denials
-            if not (isinstance(d.get("tool_use_id"), str) and d["tool_use_id"] in self._denied)
-        ]
+        if message.get("permission_denials"):
+            raise _violation("a tool was requested")
+        models = message.get("modelUsage")
+        if models is not None and (not isinstance(models, dict) or set(models) - {MODEL}):
+            raise _violation("another model was used")
         text = ""
         if not failed:
             text = message.get("result")
@@ -170,10 +131,8 @@ class StreamParser:
         self.outcome = ProviderOutcome(
             text=text,
             error=self._error_code(message) if failed else None,
-            external_session_id=session_id,
             usage=self._usage(message),
         )
-        return events
 
     def _error_code(self, message: dict) -> ErrorCode:
         status = message.get("api_error_status")
@@ -187,13 +146,7 @@ class StreamParser:
         usage = message.get("usage")
         usage = usage if isinstance(usage, dict) else {}
         cost = message.get("total_cost_usd")
-        # A resumed session reports the cost of the whole conversation, not of this run.
-        if (
-            self._resumed is not None
-            or type(cost) not in (int, float)
-            or not math.isfinite(cost)
-            or cost < 0
-        ):
+        if type(cost) not in (int, float) or not math.isfinite(cost) or cost < 0:
             cost = None
         figures = {
             "input_tokens": _count(usage.get("input_tokens")),

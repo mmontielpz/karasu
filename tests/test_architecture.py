@@ -130,7 +130,7 @@ def test_inspection_depends_only_on_the_standard_library(
         assert name.split(".")[0] in sys.stdlib_module_names or name in internal, name
 
 
-def test_processes_start_only_in_two_places_and_never_through_a_shell() -> None:
+def test_processes_start_only_in_known_places_and_never_through_a_shell() -> None:
     starts = re.compile(r"create_subprocess|subprocess\.(run|Popen|call|check_)|os\.(exec|spawn)")
     shell = re.compile(r"create_subprocess_shell|shell\s*=\s*True|os\.(system|popen)\(")
     starters, shells = set(), []
@@ -142,4 +142,9 @@ def test_processes_start_only_in_two_places_and_never_through_a_shell() -> None:
         if shell.search(text):
             shells.append(name)
     assert shells == []
-    assert starters == {"repository.py", "providers/process.py"}
+    # The third replaces itself with the CLI inside the sandbox (ADR-004); nothing else.
+    assert starters == {
+        "repository.py",
+        "providers/process.py",
+        "providers/claude_code/relay.py",
+    }

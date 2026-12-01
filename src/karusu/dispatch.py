@@ -109,9 +109,15 @@ class Dispatcher:
         self._status_timeout = status_timeout_seconds
         self._grace = stop_grace_seconds
 
-    async def discover(self) -> tuple[ProviderStatus, ...]:
-        """Status of every registered provider, in registration order."""
-        return tuple([await self._status(provider) for provider in self._providers.values()])
+    async def discover(self, only: Sequence[str] | None = None) -> tuple[ProviderStatus, ...]:
+        """Status of registered providers, in registration order; `only` limits which."""
+        return tuple(
+            [
+                await self._status(provider)
+                for name, provider in self._providers.items()
+                if only is None or name in only
+            ]
+        )
 
     async def plan(
         self,

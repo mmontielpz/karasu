@@ -20,7 +20,13 @@ from karusu.app.location import (
     save_preferences,
     workspace_directory,
 )
-from karusu.app.providers import ProviderReport, provider_reports
+from karusu.app.providers import (
+    SIMULATED_PLANNER,
+    Planner,
+    ProviderReport,
+    live_planner,
+    provider_reports,
+)
 from karusu.app.status import Action, MissionSituation, assess, latest_run
 from karusu.dispatch import Dispatcher, RunResult, StreamEvent, StreamEventKind
 from karusu.domain import (
@@ -33,6 +39,7 @@ from karusu.domain import (
     Decision,
     DocumentReference,
     DomainError,
+    ErrorCode,
     EventKind,
     ExecutionEvent,
     ExecutionScope,
@@ -51,7 +58,7 @@ from karusu.domain import (
     ValidationError,
 )
 from karusu.environment import EnvironmentReport, inspect_environment
-from karusu.providers import ProviderError
+from karusu.providers import Provider, ProviderError
 from karusu.providers.simulated import SIMULATED_PROVIDER_ID, Scenario, SimulatedProvider
 from karusu.repository import RepositoryError, RepositorySnapshot, find_root, inspect
 from karusu.storage import StorageError, WorkspaceStore, describe_document, document_is_current
@@ -63,6 +70,17 @@ MAX_SHOWN_MESSAGES = 200
 MAX_SHOWN_EVENTS = 300
 MAX_STREAM_ITEMS = 500
 RUN_TIMEOUT_SECONDS = 600.0
+# What a person can do about a planning attempt that gave no result.
+PLANNING_ADVICE = {
+    ErrorCode.UNAUTHENTICATED: "Sign in with the provider's own command, then check again.",
+    ErrorCode.UNAVAILABLE: "Check the provider's readiness in this pane.",
+    ErrorCode.UNSUPPORTED_CAPABILITY: "This provider build or setup is not qualified.",
+    ErrorCode.PROTOCOL_ERROR: "The reply was not a valid plan, so nothing was saved. Try again.",
+    ErrorCode.POLICY_VIOLATION: "The provider did not keep the planning policy. Stop using it "
+    "until this is understood.",
+    ErrorCode.RATE_LIMITED: "The provider reports a usage limit. Wait before trying again.",
+    ErrorCode.PROVIDER_FAILURE: "The provider or the connection failed. Try again.",
+}
 SHUTDOWN_SECONDS = 10.0
 
 # What a failed request can raise. Messages from these are written to be shown.
@@ -103,6 +121,7 @@ class WorkspaceController:
         *,
         lock: WorkspaceLock | None = None,
         provider: SimulatedProvider | None = None,
+        live: tuple[Provider, Planner] | None = None,
         created: bool = False,
     ) -> None:
         self.store = store
@@ -116,7 +135,13 @@ class WorkspaceController:
         self.provider = provider or SimulatedProvider()
         if self.preferences.scenario in {scenario.value for scenario in Scenario}:
             self.provider.scenario = Scenario(self.preferences.scenario)
-        self._dispatcher = Dispatcher(store, [self.provider])
+        self._dispatcher = Dispatcher(store, [self.provider, *([live[0]] if live else [])])
+        self.planners = (SIMULATED_PLANNER, *([live[1]] if live else []))
+        self.planner = SIMULATED_PLANNER  # Live use is always chosen by the person.
+        self.planner_readiness = ""
+        self.planner_ready = True
+        self.planning_outcome = ""  # How the latest attempt in this session ended.
+        self._checking: asyncio.Task | None = None
         self._lock = lock
         self._listeners: list[Listener] = []
         self._notice: Notice = lambda message, severity: None
@@ -137,6 +162,8 @@ class WorkspaceController:
         state_directory: Path | str | None = None,
         *,
         provider: SimulatedProvider | None = None,
+        offer_live: bool = False,
+        live: tuple[Provider, Planner] | None = None,
     ) -> "WorkspaceController":
         """Open the workspace of the repository containing `path`."""
         root = await find_root(path)
@@ -149,7 +176,16 @@ class WorkspaceController:
         store = None
         try:
             store, created = open_store(directory, snapshot)
-            return cls(store, directory, snapshot, lock=lock, provider=provider, created=created)
+            return cls(
+                store,
+                directory,
+                snapshot,
+                lock=lock,
+                provider=provider,
+                live=live
+                or (live_planner(store.workspace.repository.root) if offer_live else None),
+                created=created,
+            )
         except BaseException:
             if store is not None:
                 store.close()
@@ -180,7 +216,12 @@ class WorkspaceController:
 
     async def refresh_environment(self) -> None:
         self.environment = await inspect_environment(self.repository.root)
-        self.providers = provider_reports(await self._dispatcher.discover())
+        # A live provider's program runs only once the person has chosen it.
+        chosen = {SIMULATED_PROVIDER_ID, self.planner.provider}
+        self.providers = provider_reports(
+            await self._dispatcher.discover(only=tuple(chosen)),
+            offered=tuple(p.provider for p in self.planners if p.live),
+        )
         self._changed()
 
     def save_preferences(self) -> None:
@@ -197,16 +238,16 @@ class WorkspaceController:
 
     # Planning
 
-    def _open_planning_session(self) -> AgentSession:
+    def _open_planning_session(self, planner: str = SIMULATED_PROVIDER_ID) -> AgentSession:
         for session in reversed(self.store.list_sessions(status=SessionStatus.OPEN)):
             if session.kind is SessionKind.PLANNING and (
-                session.provider and session.provider.provider == SIMULATED_PROVIDER_ID
+                session.provider and session.provider.provider == planner
             ):
                 return session
         session = AgentSession(
             workspace_id=self.store.workspace.id,
             kind=SessionKind.PLANNING,
-            provider=ProviderRef(provider=SIMULATED_PROVIDER_ID),
+            provider=ProviderRef(provider=planner),
         )
         self.store.add_session(session)
         return session
@@ -227,6 +268,46 @@ class WorkspaceController:
             after = page[-1].sequence
         return tuple(found)
 
+    def speaker(self, message: Message) -> str:
+        """Who wrote an agent message, from the provider its session is bound to."""
+        provider = self.store.get_session(message.session_id).provider
+        names = {planner.provider: planner.label for planner in self.planners}
+        if provider is None:
+            return "Agent"
+        return names.get(provider.provider, provider.provider)
+
+    def next_planner(self) -> None:
+        """Choose the next planner and check it. Nothing is sent to any model."""
+        if self.planning_busy:
+            raise ValidationError("wait for the current reply, or stop it")
+        position = self.planners.index(self.planner)
+        self.planner = self.planners[(position + 1) % len(self.planners)]
+        self.planning_session = self._open_planning_session(self.planner.provider)
+        self.planning_outcome = ""
+        self.check_planner()
+
+    def check_planner(self) -> asyncio.Task | None:
+        """Ask the chosen planner whether it is ready. Live checks make no model request."""
+        if not self.planner.live:
+            self.planner_ready, self.planner_readiness = True, ""
+            self._changed()
+            return None
+        self.planner_ready, self.planner_readiness = False, "Checking readiness…"
+        chosen = self.planner
+
+        async def check() -> None:
+            statuses = await self._dispatcher.discover(only=(chosen.provider,))
+            if self._closed or self.planner is not chosen:
+                return
+            (status,) = statuses
+            self.planner_ready = status.availability == "available"
+            self.planner_readiness = status.detail
+            self._changed()
+
+        self._checking = asyncio.get_running_loop().create_task(check())
+        self._changed()
+        return self._checking
+
     @property
     def planning_busy(self) -> bool:
         return self._planning_task is not None and not self._planning_task.done()
@@ -237,7 +318,10 @@ class WorkspaceController:
             raise ValidationError("wait for the current reply, or stop it")
         if self.unfinished_planning_run() is not None:
             raise ValidationError("abandon the unfinished reply first")
+        if not self.planner_ready:
+            raise ValidationError(f"{self.planner.label} is not ready")
         content = text.strip()
+        self.planning_outcome = ""
         self.store.add_message(self._message(ActorKind.HUMAN, content))
         self._planning_cancel = asyncio.Event()
         self.planning_partial = ""
@@ -245,17 +329,19 @@ class WorkspaceController:
         self._changed()
         return self._planning_task
 
-    def _message(self, author: ActorKind, content: str) -> Message:
+    def _message(
+        self, author: ActorKind, content: str, session: AgentSession | None = None
+    ) -> Message:
         return Message(
             workspace_id=self.store.workspace.id,
             conversation_id=self.conversation.id,
-            session_id=self.planning_session.id,
+            session_id=(session or self.planning_session).id,
             author=author,
             content=content,
         )
 
     async def _plan(self, instruction: str, cancel: asyncio.Event) -> RunResult:
-        session = self.planning_session
+        session, planner = self.planning_session, self.planner
 
         def on_event(event: StreamEvent) -> None:
             if event.kind is StreamEventKind.TEXT:
@@ -263,23 +349,38 @@ class WorkspaceController:
                 self._changed()
 
         try:
-            continuing = self.store.continuation_for(session.id, SIMULATED_PROVIDER_ID)
+            continuing = self.store.continuation_for(session.id, planner.provider)
             result = await self._dispatcher.plan(
                 session.id,
-                SIMULATED_PROVIDER_ID,
+                planner.provider,
                 instruction,
                 actor=HUMAN,
                 continue_session=continuing is not None,
-                timeout_seconds=RUN_TIMEOUT_SECONDS,
+                timeout_seconds=planner.timeout_seconds,
                 on_event=on_event,
                 cancel=cancel,
             )
             if result.status is RunStatus.COMPLETED and result.text.strip():
-                reply = result.text[:MAX_MESSAGE_CHARS]
-                self.store.add_message(self._message(ActorKind.AGENT, reply))
+                # A live reply keeps its origin with it. The run record holds status and usage.
+                origin = (
+                    f"\n\n[{planner.label} · {planner.model} · no tools · not verified · "
+                    f"{result.run.id}]"
+                    if planner.live
+                    else ""
+                )
+                reply = result.text[: MAX_MESSAGE_CHARS - len(origin)]
+                self.store.add_message(self._message(ActorKind.AGENT, reply + origin, session))
+                cut = " It was cut to fit." if len(result.text) > len(reply) else ""
+                self.planning_outcome = f"Plan received and saved.{cut}" if planner.live else ""
             else:
-                self._notice(f"No reply: the planning run {result.status.value}.", "warning")
+                advice = PLANNING_ADVICE.get(result.error, "")
+                ended = result.status.value.replace("_", " ")
+                self.planning_outcome = f"No reply: the planning run {ended}. {advice}".strip()
+                self._notice(self.planning_outcome, "warning")
             return result
+        except ProviderError as error:
+            self.planning_outcome = f"Not started: {PLANNING_ADVICE.get(error.code, error)}"
+            raise
         finally:
             self.planning_partial = ""
 
@@ -648,6 +749,8 @@ class WorkspaceController:
         self._listeners.clear()  # Nothing may redraw from a store that is about to close.
         self.stop_planning()
         self.stop_run()
+        if self._checking is not None:
+            self._checking.cancel()
         tasks = {t for t in (self._planning_task, self._execution_task) if t and not t.done()}
         if tasks:
             _, pending = await asyncio.wait(tasks, timeout=SHUTDOWN_SECONDS)

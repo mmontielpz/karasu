@@ -4,7 +4,9 @@
 - Mission: KARUSU-006
 - Status: **Accepted for implementation** under the mission brief; owner acceptance of the
   result is a separate decision
-- **Live dispatch: disabled**
+- **Live dispatch:** disabled when written; see the
+  [KARUSU-010 amendment](#amendment-karusu-010-live-planning), which replaces the policy,
+  invocation and limitations below where they differ
 - Amends: [ADR-003](ADR-003-PROVIDER-FOUNDATION.md)
 
 ## Context
@@ -35,7 +37,7 @@ home, found every required option, reported dispatch disabled and refused a run.
 ## Decision
 
 - **Planning only.** Execution requests and any granted permission are refused.
-- **Live gate.** `LIVE_DISPATCH_QUALIFIED` is `False`. The adapter launches only files that
+- **Live gate (superseded by KARUSU-010-R1, below).** `LIVE_DISPATCH_QUALIFIED` is `False`. The adapter launches only files that
   carry an offline-double marker. This prevents accidents; it is not a security boundary.
 - **Fail closed.** The version must be one that was verified and its help must list every flag
   used, rechecked at launch. Administrator policy files cause refusal.
@@ -92,3 +94,112 @@ repository must show that:
 3. Reads outside the workspace and of denied files are refused.
 4. Result, denial, error, resume and usage messages match the parser.
 5. The owner accepts the remaining isolation gap, or an OS sandbox is added.
+
+## Amendment (KARUSU-010, live planning)
+
+- Date: 2026-11-30
+- Basis: owner decisions of 2026-11-30 and the live qualification KARUSU-009-CLI, accepted by
+  the owner within its demonstrated scope
+- Status: **implemented and tested offline; live validation of the product is pending**
+
+### Decisions
+
+- **Native CLI only.** The CLI's own subscription sign-in. No API key, direct provider API,
+  API billing, credential proxy or credential copying.
+- **Tool-free planning.** `--tools ""`. Nothing in the repository is read or mounted.
+- **One qualified build.** Version `2.1.333` and the SHA-256 of the binary that was
+  qualified. Any other build is refused until it is qualified.
+- **Permission mode `default`.** Credential scrubbing forces it and stays on.
+  `--permission-prompts none` is passed, but safety does not rest on it: no tool exists to
+  prompt for, and the start-up report is checked for that.
+- **Plugins.** `agents-md`, `plugin-authoring` and `verbs` are disabled by setting.
+  `cc-plugin-privacy`, a security plugin, stays and must be the only one reported.
+- **Start-up report required:** tools, MCP servers and skills empty, mode `default`, key
+  source `none`, the requested model and version.
+- **Sign-in directory.** A dedicated directory (mode 0700, never the personal one), given to
+  the CLI only. KARUSU reads `loggedIn`, `authMethod` and `apiProvider` and nothing else.
+- **Sandbox.** bubblewrap with every namespace unshared, an empty read-only working
+  directory, a HOME in memory, and a relay that tunnels to `api.anthropic.com`,
+  `platform.claude.com` and `claude.ai` on port 443 at public addresses.
+- **Process boundary.** `claude_code/relay.py` runs inside the sandbox, forks the forwarder
+  and replaces itself with the CLI. It is the one addition to the modules that start
+  processes.
+- **Structured reply.** One JSON object with `steps`, `risks` and optionally `summary`
+  (`providers/planning.py`, vendor neutral). Nothing is shown or saved until it validates.
+- **No continuation.** Sessions are not persisted by the CLI; each request stands alone.
+- **Governance.** The workspace starts on the simulation. The person chooses the live planner
+  and confirms each request. A reply is not verified and authorizes nothing.
+
+Compatibility, sign-in and operating limits are in
+[provider operation](../product/PROVIDERS.md).
+
+### Limitations
+
+- The product path has **not** made a live request. The qualification used an external
+  harness; its sandbox, prompt and reply keys differ in detail from the product.
+- Not observed live: a rejected tool call, cancellation during reply text, sign-in renewal,
+  hosts other than `api.anthropic.com`, repeated or longer use.
+- The sandbox does not protect the sign-in from the CLI itself or from other programs of the
+  same user. The relay cannot inspect what is sent.
+- The output limit is set by environment variable and was not confirmed live. The cost flag
+  is an estimate; subscription use has no guaranteed cap.
+- Cancellation ends the local processes; whether the vendor stops work is unknown.
+- Linux x86-64 with `/usr/bin/bwrap` and `/usr/bin/python3` only.
+- The reply's origin is stored as a line in the message and in the run record; there is no
+  structured column for model or version.
+
+## Amendment (KARUSU-010-R1, executable identity and enablement)
+
+- Date: 2026-11-30
+- Basis: critical finding C1 in the KARUSU-010 candidate, and owner decisions of the same date
+- Status: **implemented and tested offline**
+
+### Finding
+
+In the first candidate, any file carrying a test marker in its first bytes skipped the binary
+check while keeping the real sandbox, sign-in directory and relay. Readiness also accepted an
+executable inside the repository.
+
+### Decisions
+
+- **Off by default.** Nothing live is offered or executed unless the person starts KARUSU
+  with `--live-planning`. This enables use; it does not validate the product path.
+- **One admission gate** for readiness, the sign-in command and every run: enabled, known
+  repository, executable outside it (the found path and its target), sign-in directory
+  separate from it in both directions, sandbox present, binary digest qualified, sign-in
+  directory hygiene. The digest is computed each time. Anything undeterminable refuses.
+- **No exemption in production.** No file content and no constructor argument replaces the
+  sandbox, the relay's dialing or the qualified digests. Test substitutes are a subclass
+  that exists only under `tests/` and accepts only a temporary double.
+- **Unlisted flags** are not passed: `--max-turns` is removed. No safety control rests on a
+  flag whose effect is unverified. The enforced controls are KARUSU's own: the gate, the
+  sandbox, the relay, the start-up report check, the stream parser and the process timeout
+  and termination. Output, retry, tool-search and budget settings are advisory.
+
+### The in-sandbox relay process
+
+`relay.py` listens on loopback inside the sandbox, forwards bytes to the one mounted Unix
+socket, forks that forwarder and replaces itself with the command it was given. It reads no
+file, parses no content, imports only the standard library and starts nothing else. Which
+hosts are reachable is decided outside the sandbox. A test pins these properties.
+
+### Remaining limitations
+
+- The digest is checked before launch, not bound to the executed file: another program of the
+  same user could replace it in between (backlog B-48).
+- `managed_paths` and `environ` remain constructor arguments; a caller inside the process
+  could change what is checked.
+- The earlier limitations stand, except the one about `--max-turns`.
+
+## Amendment (KARUSU-010-R2, confirmation and residual risk)
+
+- Date: 2026-11-30
+
+- **Confirmation.** Before each live request the person sees the typed text, the instruction
+  KARUSU adds, that the CLI adds its own instructions and context, the repository boundary and
+  that the request goes through the CLI's subscription sign-in. The gate dialog keeps its
+  buttons on screen however long the text is.
+- **Residual risk (B-48).** For a limited, supervised validation the owner may rely on a
+  single-user machine, an owner-only read-only copy of the qualified binary, digest checks
+  before and after and no other agent running. None of this protects against a malicious
+  process of the same user, and KARUSU claims no such protection.

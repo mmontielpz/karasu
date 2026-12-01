@@ -11,9 +11,10 @@ reliable autonomy with minimum necessary intervention.
 The immediate MVP uses **Claude Code only**. Other providers come later, on the way to
 progressive provider independence ([product vision](docs/product/PRODUCT_VISION.md)).
 
-> **Status: pre-alpha.** The interactive workspace runs with a **simulated provider only**:
-> no model is called, nothing is executed and your repository is only read. A Claude Code
-> planning adapter exists, tested offline, with **live dispatch disabled**. A verified
+> **Status: pre-alpha.** Execution is **simulated** and your repository is only read. Planning
+> is simulated by default. A **live Claude Code planner without tools** is **disabled unless
+> you start with `--live-planning`**, and each request is confirmed ([provider operation](docs/product/PROVIDERS.md)). Its
+> configuration was qualified outside the product; the product path awaits live validation. A verified
 > mission attempt is proven offline with test providers
 > ([ADR-008](docs/architecture/ADR-008-GOVERNED-ATTEMPT.md)); the workspace cannot run it.
 > Autonomous engineering is a target, not a current capability.
@@ -32,6 +33,7 @@ progressive provider independence ([product vision](docs/product/PRODUCT_VISION.
 uv sync
 uv run karusu                      # the workspace of the current Git repository
 uv run karusu --workspace DIR      # another repository
+uv run karusu --live-planning      # offer the live planner (not yet validated)
 uv run karusu --help
 ```
 
@@ -73,6 +75,7 @@ uv run ruff format --check .
 | Document | Answers |
 | --- | --- |
 | [Product vision](docs/product/PRODUCT_VISION.md) | What KARUSU is and why |
+| [Provider operation](docs/product/PROVIDERS.md) | Compatibility, sign-in and limits of live providers |
 | [Design system](docs/product/DESIGN_SYSTEM.md) | How it looks and behaves |
 | [Workspace screenshots](docs/product/reviews/karusu-008/README.md) | What the workspace looks like |
 | [Asset provenance](docs/product/ASSET_PROVENANCE.md) | Where artwork comes from |

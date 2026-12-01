@@ -189,6 +189,10 @@ ModalScreen {
     height: auto;
     max-height: 1fr;
 }
+/* A gate shows exactly what is decided, however long; its buttons stay on screen. */
+GateDialog #dialog-body {
+    max-height: 45vh;
+}
 #dialog TextArea {
     height: 5;
 }

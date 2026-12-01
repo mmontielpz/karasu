@@ -13,7 +13,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="karusu",
         description="KARUSU: your agentic development workspace. Opens the workspace of a Git "
-        "repository. Agents are simulated in this version; no model is called.",
+        "repository. Execution is simulated. Planning is simulated unless you enable and choose "
+        "the live planner and confirm each request.",
         epilog="Pre-alpha. State is kept outside the repository, under "
         "$XDG_STATE_HOME/karusu or ~/.local/state/karusu.",
         allow_abbrev=False,
@@ -27,6 +28,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--state-dir", metavar="DIR", help="where KARUSU keeps its state, outside the repository"
+    )
+    parser.add_argument(
+        "--live-planning",
+        action="store_true",
+        help="offer the live planner, which is not yet validated in the product (off by default)",
     )
     return parser
 
@@ -50,7 +56,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     from karusu.storage import StorageError
 
     try:
-        controller = asyncio.run(WorkspaceController.open(arguments.workspace, arguments.state_dir))
+        controller = asyncio.run(
+            WorkspaceController.open(
+                arguments.workspace, arguments.state_dir, offer_live=arguments.live_planning
+            )
+        )
     except RepositoryError as error:
         return _fail(f"{error}\nRun karusu inside a Git repository, or pass --workspace DIR.", 2)
     except (WorkspaceError, StorageError, sqlite3.Error, OSError, ValueError) as error:

@@ -19,6 +19,8 @@ authorized scope. Direction, capability generations (G0–G7) and autonomy level
 | KARUSU-008 | Interactive workspace over local state and the simulated provider ([ADR-007](architecture/ADR-007-WORKSPACE.md)) | Pending |
 | KARUSU-008A | Independent engineering audit: continue with targeted simplification (report held outside the repository) | Accepted |
 | KARUSU-008B (local part) | Documentation alignment and use of the AI-SDLC Lite verifier (local commit `cd42033`) | Accepted |
+| Product strategy alignment (not numbered) | Vision, roadmap, backlog and provider scope (local commit `115f992`) | Accepted 2026-12-01 UTC |
+| KARUSU-009, narrowed | Live qualification of Claude Code: subscription sign-in, planning without tools, in an external harness ([evidence](product/PROVIDERS.md#qualification-evidence)) | Accepted 2026-12-01 UTC within that scope |
 | KARUSU-010, slice 1 | Offline verified attempt ([ADR-008](architecture/ADR-008-GOVERNED-ATTEMPT.md); local commit `9298f8e`) | Accepted 2026-11-30 for the **bounded offline proof of concept only** |
 
 The slice 1 review was made by a separate session of the same model, not by an independent
@@ -30,11 +32,21 @@ and the findings N1–N5 in the [backlog](#backlog) remain open.
 
 | Mission | Scope | Status |
 | --- | --- | --- |
-| Product strategy alignment (not numbered) | Vision, roadmap, backlog and provider scope; documentation only | Authorized 2026-11-30; owner acceptance pending |
+| KARUSU-010, live planning | The qualified planner in the workspace ([ADR-004](architecture/ADR-004-CLAUDE-CODE-PLANNING.md#amendment-karusu-010-live-planning)) | Authorized 2026-12-01 UTC; live product validation and owner acceptance pending |
 
 ## Adoption milestones
 
 Operational readiness, early adoption and autonomy confidence are separate. None is reached.
+
+## Owner decisions on provider integration
+
+- Providers are integrated through their native CLIs and sign-in only: no API keys, direct
+  provider APIs, API billing, credential proxy or credential copying, including in
+  experiments.
+- Write execution starts as **proposal, then apply**: the provider returns a proposal that
+  KARUSU applies and verifies, with the check sandboxed. Native agent tools and autonomous
+  execution remain possible later.
+- Mandatory execution safety requirements cannot be waived to accelerate adoption.
 
 ### Milestone A: operational MVP
 
@@ -77,6 +89,14 @@ outcome and owner decision. TAKO has not been inspected for this plan.
 
 These are initial operational confidence criteria, not scientific qualification or
 production certification.
+
+### Milestone D: Professional Open Source Publication
+
+Triggered by the owner's acceptance of the Operational MVP (Milestone A). It reuses the
+publication practices of AI-SDLC Lite and TAKO and covers the website, branding,
+documentation, licensing, repository governance, distribution and an experimental release.
+Nothing of it is started or authorized; B-35 and the pending license, artwork and history
+decisions are its prerequisites.
 
 ## Proposed sequence
 
@@ -152,6 +172,23 @@ Entries are not missions and authorize nothing.
 - Which open entries are critical live-execution blockers is **not yet decided**; each
   qualification gate must name them.
 
+### Status after the live planning integration
+
+| Entries | State |
+| --- | --- |
+| B-01 to B-04 | Met for tool-free planning by KARUSU-009; reading a repository is not qualified |
+| B-02 | One build supported; every CLI update still needs a new qualification |
+| B-05 | Implemented for planning; live product validation pending |
+| B-19 | Planning replies and run records persist; execution results do not yet |
+| All other entries | Unchanged |
+
+A credential proxy was proposed as a hardening item and is **rejected** by the CLI-only
+decision. New: B-44, validate the product's live planning path; B-45, structured storage of
+the model and version behind a reply. The review in KARUSU-010-R1 added B-46 to B-50, none
+of them a blocker for live validation, and B-51 records the publication milestone.
+KARUSU-010-R2 resolved B-47 and deferred B-45, B-46, B-49 and B-50. B-48 remains an explicit
+residual risk: KARUSU claims no protection against a malicious process of the same user.
+
 ### Operational epics
 
 | Epic | Entries |
@@ -186,19 +223,19 @@ Entries are not missions and authorize nothing.
 | B-16 | P | W | Result identity gaps: ignored content; same-size rewrite with restored times | doc |
 | B-17 | D | T | Database errors unhandled mid-session (F-12) | static: sqlite3.Error only caught at startup |
 | B-18 | P | T | Run and accept governed missions in the product; no caller outside tests and the module | static |
-| B-19 | P | T | Persist the agent result, bounded and digested; return results to planning (F-04, UX-008) | audit |
+| B-19 | P | A, T | Persist the agent result, bounded and digested; return results to planning (F-04, UX-008) | audit |
 | B-20 | P | T | Project selection beyond --workspace (UX-005); TAKO preflight | audit |
 | B-21 | P | T | Per-mission measurement and continuity record | brief, audit |
-| B-22 | P | T | Conversation: real streaming, propose from reply (UX-007) | audit |
+| B-22 | P | L | Conversation: real streaming, propose from reply (UX-007) | audit |
 | B-23 | F | T | N3: retry over leftover changes is PARTIAL; clean tree needed between missions | probe |
 | B-24 | F | T | Check program must be a resolved path; a venv python may behave differently | doc |
 | B-25 | F | T | History: 5 commits unpushed, no CI, branch protection unavailable (F-08) | static, audit |
-| B-26 | P | T | Export, backup, retention and deletion of local state | doc ADR-002 |
-| B-27 | F | T | Missions exceed size guide: slice 1 added 1764 lines (F-10, O-41) | static |
+| B-26 | P | T | Minimum state backup and recovery; advanced retention is deferred (L) | doc ADR-002 |
+| B-27 | F | L | Mission size is an engineering guideline, not an adoption blocker: slice 1 added 1764 lines (F-10, O-41) | static |
 | B-28 | F | L | Suite takes 122 s; earlier two files dominated (F-13) | slice 1 closure, audit |
 | B-29 | D | L | cli imports storage; architecture table omits it (F-17) | static: cli.py:50 |
 | B-30 | D | L | Footer can be cut on narrow terminals (W-8) | doc |
-| B-31 | F | L | Verifier friction, record only (frozen): false_pass noise (O-26), timestamp rule unnamed (O-31), no self-check (O-38), child interpreter flags (O-39), untracked paths read as changed without --hash-untracked (focused review), manual result glue (O-17) | observations |
+| B-31 | F | L | Verifier friction, record only (frozen): false_pass noise (O-26), timestamp rule unnamed (O-31), no self-check (O-38), child interpreter flags (O-39), untracked paths read as changed without --hash-untracked (focused review), manual result glue (O-17), remediating an uncommitted candidate: a new baseline is BLOCKED as dirty_baseline, so only the original clean baseline can attribute the changes (KARUSU-010-R1) | observations |
 | B-32 | F | L | Same-agent verification and writable baselines are not independence (O-33, O-35, O-40) | observations |
 | B-33 | P | L | Independent review role; execution-to-execution handoff (F-03, UX-006) to G3 | audit |
 | B-34 | P | L | Codex adapter (F-02) G3; AGY G4; local models G5; KERN G6 | direction |
@@ -209,7 +246,15 @@ Entries are not missions and authorize nothing.
 | B-39 | H | L | KARUSU-governed work improves quality or DX over direct Claude Code use | unmeasured |
 | B-40 | H | L | Experience-driven and minimum-sufficient-intelligence selection pay off | unmeasured |
 | B-41 | H | L | A second provider adds value; decide from TAKO evidence | unmeasured |
-| B-42 | H | W | Sandbox (for example bwrap) works with provider login and network | audit, untested |
+| B-42 | H | W | Sandbox (for example bwrap) works with provider login and network | audit; observed for tool-free planning in KARUSU-009 |
+| B-44 | P | A | Validate live planning in the product, with a new owner authorization | KARUSU-010 |
+| B-45 | P | T | Structured provider identity and metadata per reply: provider, CLI version, binary digest, model, configuration | KARUSU-010, R1 |
+| B-46 | P | L | Conversation continuity: earlier messages, records and session continuation are not sent; resume was removed | KARUSU-010, owner accepted stateless MVP |
+| B-47 | D | A | Resolved offline in KARUSU-010-R2: the confirmation names the typed text, the KARUSU instruction, the CLI's own context, the repository boundary and the sign-in | static, R1, R2 |
+| B-48 | F | T | Bind the verified digest to the executed file (same-user replacement between check and launch) | static, R1 |
+| B-49 | D | T | An unfinished live reply is visible only while the live planner is chosen | static, R1 |
+| B-50 | F | L | Binary digest is computed on the interface loop at start-up with --live-planning | static, R1 |
+| B-51 | P | L | Milestone D: Professional Open Source Publication, after Operational MVP acceptance | owner, R1 |
 
 Audit findings not carried as entries: F-07 (verifier unused) is addressed offline by slice
 1; F-09 (documents in conflict with the accepted direction) is the subject of the strategy

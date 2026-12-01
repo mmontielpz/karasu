@@ -91,7 +91,8 @@ separate from the number of providers and from model independence.
 | L6 | Autonomous engineering organization |
 
 These levels are proposed. The immediate target is demonstrated **L3 with Claude Code**.
-**KARUSU has not achieved L3**: its workspace dispatches only to a simulation. The first
+**KARUSU has not achieved L3**: execution is simulated, and live use is limited to
+tool-free planning that awaits validation. The first
 operational confidence criteria for L3 are
 [Milestone C](../ROADMAP.md#adoption-milestones).
 

@@ -43,7 +43,7 @@ Panes
 Planning
   Ctrl+S send       Ctrl+N propose a mission
   Ctrl+R add a requirement or decision
-  Ctrl+T stop a reply
+  Ctrl+T stop a reply  Ctrl+O choose the planner and check it
 
 Execution (when focus is in the pane; only possible actions are listed below)
   s submit     a authorize     r run          x stop run
@@ -55,8 +55,9 @@ Workspace and Environment
 
 Ctrl+P commands    Ctrl+Q quit
 
-Everything an agent appears to do here is simulated. No model is called and the repository
-is only read. Your name in records is declared, not authenticated."""
+Execution is simulated and the repository is only read. Planning is simulated too, unless
+you start with --live-planning and choose the live planner: then each request is sent only
+after you confirm it. Your name in records is declared, not authenticated."""
 
 
 def effective_layout(
@@ -123,7 +124,9 @@ class WorkspaceApp(App[None]):
         self.run_worker(self.controller.refresh_repository(), group="repository")
         self.run_worker(self.controller.refresh_environment(), group="environment")
         if self.controller.created:
-            self.notify("New workspace. Agents here are simulated.", markup=False)
+            self.notify(
+                "New workspace. Agents are simulated until you choose a live planner.", markup=False
+            )
 
     def _notice(self, message: str, severity: str) -> None:
         self.notify(clean(message), severity=severity, markup=False)
@@ -156,7 +159,12 @@ class WorkspaceApp(App[None]):
             Content.assemble(
                 wordmark(),
                 "  ",
-                ("SIMULATED", f"bold {self.get_css_variables()['warning']}"),
+                (
+                    "LIVE PLANNING · SIMULATED EXECUTION"
+                    if self.controller.planner.live
+                    else "SIMULATED",
+                    f"bold {self.get_css_variables()['warning']}",
+                ),
                 f"  {shown}  {one_line(snapshot.name, 30)} · {one_line(branch, 30)} · {head}",
             )
         )

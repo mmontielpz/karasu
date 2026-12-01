@@ -1,7 +1,8 @@
 """The Claude Code adapter. All vendor-specific knowledge stays inside this package."""
 
 from karusu.providers.claude_code.adapter import (
-    LIVE_DISPATCH_QUALIFIED,
+    MODEL,
+    PLANNING_TIMEOUT_SECONDS,
     PROVIDER_ID,
     VERIFIED_VERSIONS,
     ClaudeCodeProvider,
@@ -11,7 +12,8 @@ from karusu.providers.claude_code.adapter import (
 )
 
 __all__ = [
-    "LIVE_DISPATCH_QUALIFIED",
+    "MODEL",
+    "PLANNING_TIMEOUT_SECONDS",
     "PROVIDER_ID",
     "VERIFIED_VERSIONS",
     "ClaudeCodeProvider",
