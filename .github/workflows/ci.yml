@@ -23,6 +23,8 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - name: Screen tracked files for secrets and private paths
+        run: sh .github/screen.sh
       - name: Sandbox must work (no silent skips)
         run: |
           sudo apt-get update -qq
@@ -43,3 +45,24 @@ jobs:
           print(counts)
           sys.exit(counts["skipped"] != "0" or counts["tests"] == "0")
           PY
+
+  website:
+    # The undeployed preview in website/. Builds and checks only; nothing is uploaded.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: website
+    env:
+      ASTRO_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24.16.0"
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run check
+      - run: npm audit --audit-level=high
