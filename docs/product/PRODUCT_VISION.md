@@ -17,7 +17,8 @@ This page describes direction. What exists today is stated in the
 
 ## Strategic direction
 
-1. **Claude Code first.** The Operational MVP requires no other runtime provider.
+1. **Claude Code first.** The Codex runtime adapter comes before write execution and the
+   Operational MVP, whose qualifying mission still needs only Claude Code.
 2. **Engineering continuity now.** Building KARUSU must not stop when one commercial provider
    runs out of quota: other coding agents are qualified to work on it under the same
    governance, and Codex, then AGY, follow as runtime providers
@@ -95,12 +96,13 @@ separate from the number of providers and from model independence.
 | L0 | Manual engineering |
 | L1 | AI-assisted engineering |
 | L2 | Delegated engineering |
-| L3 | Governed autonomous engineering |
-| L4 | Collaborative agentic engineering |
-| L5 | Adaptive engineering intelligence |
-| L6 | Autonomous engineering organization |
+| L3 | Autonomous Engineering (governed): the Operational MVP target |
+| L4 | Autonomous Engineering Teams: the long-term product vision |
+| L5 | Adaptive Engineering Teams: an advanced horizon |
+| L6 | Autonomous Organizational AI: **outside KARUSU's product scope** |
 
-These levels are proposed. The immediate target is demonstrated **L3 with Claude Code**.
+The owner set these targets on 2026-12-01. The immediate one is demonstrated **L3 with
+Claude Code**.
 **KARUSU has not achieved L3**: execution is simulated, and live use is limited to
 narrowly validated tool-free planning. The first
 operational confidence criteria for L3 are

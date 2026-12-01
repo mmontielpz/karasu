@@ -49,7 +49,8 @@ KARUSU-010 evidence, and its limits:
 
 | Mission | Scope | Status |
 | --- | --- | --- |
-| KARUSU-PROFESSIONAL-FOUNDATION-001 | Next repository milestone. Includes the continuity, Provider-Agnostic and resource management roadmap updates (owner, 2026-12-01) | Documentation updates drafted; remaining scope needs its Gate 1 |
+| AI-SDLC-LITE-MULTIPROVIDER-QUALIFICATION-001 | Codex CLI and AGY as external engineering providers ([results](handoff/ENGINEERING-PROVIDERS.md)) | Authorized 2026-12-01; Codex PASS, AGY PARTIAL, within a narrow scope; acceptance pending |
+| KARUSU-PROFESSIONAL-FOUNDATION-001 | Next repository milestone: repository governance, GitHub Flow, engineering quality, OSS readiness, branding, official website, product documentation and architecture. Includes the 2026-12-01 roadmap updates | Roadmap updates drafted; remaining work needs its Gate 1. Authorizes no publication (Milestone D) |
 
 ## Adoption milestones
 
@@ -67,7 +68,8 @@ Operational readiness, early adoption and autonomy confidence are separate. None
 
 ### Milestone A: operational MVP
 
-One successful governed live Claude Code mission in a disposable repository, with:
+The autonomy target is **L3, Autonomous Engineering**; Milestone C holds the confidence
+criteria. One successful governed live Claude Code mission in a disposable repository, with:
 
 - enforced execution boundaries;
 - Gate 1 and Gate 2 integrity;
@@ -75,6 +77,7 @@ One successful governed live Claude Code mission in a disposable repository, wit
 - persisted results and evidence;
 - safe process cancellation and recovery;
 - an explicit provider commit policy;
+- minimum sufficient [resource management](#intelligent-resource-management);
 - no unresolved critical live-execution blocker.
 
 ### Milestone B: TAKO early adoption
@@ -142,7 +145,7 @@ Work must continue when any commercial provider exhausts its quota. Two roles ar
 
 | Role | Meaning | Today |
 | --- | --- | --- |
-| **External engineering provider** | A coding agent used to *build* KARUSU, outside the product, under [AGENTS.md](../AGENTS.md) and AI-SDLC Lite | Claude Code in use; Codex CLI and AGY not qualified with dev2 |
+| **External engineering provider** | A coding agent used to *build* KARUSU, outside the product, under [AGENTS.md](../AGENTS.md) and AI-SDLC Lite | Claude Code in use; Codex CLI and AGY [narrowly qualified or partial](handoff/ENGINEERING-PROVIDERS.md) |
 | **Runtime provider** | A provider KARUSU itself *orchestrates* through an adapter | Claude Code planning only; simulated and test providers |
 
 Qualifying one role qualifies nothing in the other. Both use only native interfaces and
@@ -151,8 +154,8 @@ native sign-in: no API keys or direct commercial APIs.
 | Order | Step | Entries | Done when |
 | --- | --- | --- | --- |
 | A | Qualify AI-SDLC Lite dev2 with Codex CLI and AGY as external providers, so AGY can develop KARUSU under the same governance. May precede B when continuity requires it | B-60 | Per provider and version: instructions and Skill load, both gates are respected, one bounded change is verified, and a handoff from another provider is continued. Unmet items are recorded |
-| B | **Professional Engineering Foundation**, the next repository milestone. Includes these roadmap updates; other scope to be agreed | KARUSU-PROFESSIONAL-FOUNDATION-001 | Its Gate 1 defines it |
-| C | Native Codex CLI runtime adapter, the next provider integration | B-34, B-45, B-54 | Qualified for an exact build and use, on the existing provider contract, dispatch, confirmation and cleanup proof |
+| B | **Professional Engineering Foundation**, the next repository milestone (scope in [Current](#current)). Preparation only: publication stays Milestone D | KARUSU-PROFESSIONAL-FOUNDATION-001 | Its Gate 1 sets the criteria |
+| C | Native Codex CLI runtime adapter, **before governed write execution and the Operational MVP** | B-34, B-45, B-54 | Qualified for an exact build and use, on the existing provider contract, dispatch, confirmation and cleanup proof |
 | D | Qualify, then implement, the AGY runtime adapter | B-34 | As C |
 
 Across A to D:
@@ -166,9 +169,9 @@ Across A to D:
 - No new orchestration framework. AI-SDLC Lite stays frozen except for separately authorized
   corrections.
 
-This priority moves provider qualification and Codex ahead of stage 9 below. Milestones A to D
-are unchanged. Whether C comes before or after governed execution (stage 4) and the
-Operational MVP is [pending](#owner-decisions-pending). Each step needs its own authorization.
+Owner decision of 2026-12-01: C precedes governed write execution (stage 4) and the
+Operational MVP. This is an order of work; Milestone A's mission itself still uses Claude
+Code. Each step needs its own authorization.
 
 ### Intelligent Resource Management
 
@@ -188,13 +191,14 @@ is a target: today each request stands alone (B-46).
 | Cache-aware context and recaching optimization; token and cost optimization | B-54, DX-30 | Advanced, deferred |
 | Minimum sufficient intelligence selection and routing | B-40 | Advanced, deferred |
 
-**Basic** capabilities are prioritized before the Operational MVP; advanced ones wait for
-observed engineering need. Rules: use supported native interfaces and sign-in only; show
+**Minimum sufficient resource management is mandatory for Milestone A** (owner, 2026-12-01):
+the **Basic** rows, as far as a qualified native interface exposes them. Their exact
+acceptance criteria are set at Gate 1; the Basic and Advanced split is a proposal. Advanced
+ones wait for observed engineering need. Rules: use supported native interfaces and sign-in only; show
 UNKNOWN for telemetry a provider does not expose, and never estimate it silently; what leaves
 the machine stays disclosed and consented. Which signals each native interface exposes is
 UNKNOWN until qualified. This adds no subsystem by itself: it extends recorded run facts, the
-provider contract and the existing dispatch. Whether any of it becomes a Milestone A criterion
-is [pending](#owner-decisions-pending).
+provider contract and the existing dispatch.
 
 ### Direction approved 2026-12-01 UTC
 
@@ -205,6 +209,7 @@ Milestone definitions are unchanged; each stage still needs its own authorizatio
 | 1 | Reliable native planning and simpler interface | KARUSU-010-R4 |
 | 2 | Focused separate-context review | before live use |
 | 3 | Live qualification and Gate 2 | KARUSU-010 |
+| 3b | Codex runtime adapter (continuity step C) | G3; B-34 |
 | 4 | Governed execution and recovery; basic resource management | KARUSU-011, 010 remainder; DX-29, DX-30, B-54, B-62 |
 | 5 | Operational MVP | Milestone A |
 | 6 | Local Intelligence PoC (future), after the Operational MVP | G5 |
@@ -378,7 +383,7 @@ residual risk: KARUSU claims no protection against a malicious process of the sa
 | B-57 | H | T | Shift+Enter reaches the application on real terminals (only headless tested; Ctrl+J works) | R3 |
 | B-58 | D | T | R4 resolves B-56 offline; the process scan and instance claim are limited to one process and network namespace | R4 |
 | B-59 | D | T | Review and display gaps: added wording sendable unexpanded; invisible code points pass the text check while some ordinary ones are refused; Send off screen at 40 columns | KARUSU-010 closure review |
-| B-60 | P | L | AI-SDLC Lite dev2 with Codex CLI and AGY as external engineering providers. The installer offers `agents` and `claude-code` targets; whether either CLI discovers and follows them is UNKNOWN. AGENTS.md's Skill check names only `claude-code` | owner 2026-12-01; installer help |
+| B-60 | P | L | AI-SDLC Lite dev2 with external engineering providers: one disposable-repository run each, Codex PASS, AGY PARTIAL (paid-credit control unverified). Open: KARUSU itself, interactive use, reverse handoff ([results](handoff/ENGINEERING-PROVIDERS.md)) | owner; qualification 2026-12-01 |
 | B-61 | P | L | Portable mission state, repository-first handoff and provider switching and authorized fallback without losing context. Builds on ADR-002 records, B-33, B-46 and [handoffs](handoff/) or pull requests; mission records are local today | owner 2026-12-01 |
 | B-62 | P | L | Provider usage and quota telemetry through supported native interfaces: session and weekly quota, reset times, usage credits, spending preferences. Availability per provider UNKNOWN | owner 2026-12-01 |
 
@@ -448,10 +453,8 @@ alignment mission; F-15 (provenance baseline behind) appears addressed by KARUSU
 
 ### Owner decisions pending
 
-- Whether basic resource management becomes a Milestone A criterion.
-- Whether the Codex adapter precedes governed execution and the Operational MVP.
-- Scope of Professional Engineering Foundation, and its relation to Milestone D.
-- Authorize provider requests and any budget for Codex and AGY qualification.
+- Disable or allow AGY paid AI credits; whether to finish its qualification.
+- Relation of Foundation website and OSS preparation to Milestone D publication.
 - Authorize Apache-2.0, or choose another license.
 - Authorize paid live qualification, with a budget.
 - Destination and authorization for a backup of the unpushed commits; any push.

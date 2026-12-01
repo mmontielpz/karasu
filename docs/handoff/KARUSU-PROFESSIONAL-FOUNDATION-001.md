@@ -43,8 +43,10 @@ from a fresh checkout of `main`.
   [continuity priority](../ROADMAP.md#engineering-continuity-priority-owner-2026-12-01),
   Provider-Agnostic terminology and
   [resource management](../ROADMAP.md#intelligent-resource-management) updates, drafted on
-  this branch and unaccepted. ADR-001 keeps its original wording. External provider
-  qualification (B-60) may precede this mission.
+  this branch and unaccepted. ADR-001 keeps its original wording. Scope also covers
+  repository governance, GitHub Flow, engineering quality, OSS readiness, branding, official
+  website, product documentation and architecture; nothing authorizes publication. External
+  [provider qualification and startup](ENGINEERING-PROVIDERS.md).
 - Current capability: [README](../../README.md), [providers](../product/PROVIDERS.md).
 
 Stale on `main`, worth correcting early (the *Current* table is corrected on this branch):
