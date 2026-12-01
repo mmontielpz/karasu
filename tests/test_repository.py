@@ -257,6 +257,9 @@ def test_long_listings_are_shortened_and_marked(
 def test_output_is_capped_and_a_cut_entry_dropped(
     repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # A host's own filter settings, such as git-lfs on CI runners, must not fill the tiny cap.
+    alone = {"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null"}
+    monkeypatch.setattr(repository, "_FIXED", repository._FIXED | alone)
     monkeypatch.setattr(repository, "MAX_OUTPUT_BYTES", 60)
     for index in range(40):
         (repo / f"a-fairly-long-file-name-{index:02}").write_text("x")
