@@ -57,6 +57,8 @@ from karusu.providers.planning import FORMAT_INSTRUCTION
 from karusu.providers.process import ProcessTree
 from karusu.storage import WorkspaceStore
 
+pytestmark = pytest.mark.slow
+
 
 @pytest.fixture(autouse=True)
 def only_doubles_may_be_executed(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

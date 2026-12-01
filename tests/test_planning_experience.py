@@ -16,6 +16,8 @@ from karusu.ui.dialogs import ReviewDialog
 from karusu.ui.timeline import Composer, RequestCard, split_plan
 from karusu.ui.workspace_app import WorkspaceApp
 
+pytestmark = pytest.mark.slow
+
 SIZES = [(80, 24), (150, 44)]
 FULL = (
     '{"summary": "A small parser.", "steps": ["Read input", "Parse it"], '

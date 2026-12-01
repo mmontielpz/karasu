@@ -1,0 +1,8 @@
+#!/bin/sh
+# A guard against mistakes, not branch protection. Enable: git config core.hooksPath .githooks
+while read -r _ _ remote_ref _; do
+  if [ "$remote_ref" = "refs/heads/main" ]; then
+    echo "pre-push: main changes only through an accepted pull request" >&2
+    exit 1
+  fi
+done

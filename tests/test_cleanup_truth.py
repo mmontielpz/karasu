@@ -26,10 +26,13 @@ from karusu.providers.claude_code import adapter as module
 from karusu.providers.instance import LiveInstance
 from karusu.providers.process import ProcessTree
 
-pytestmark = pytest.mark.skipif(
-    sys.platform != "linux" or shutil.which("bwrap", path="/usr/bin") is None,
-    reason="needs bubblewrap",
-)
+pytestmark = [
+    pytest.mark.slow,
+    pytest.mark.skipif(
+        sys.platform != "linux" or shutil.which("bwrap", path="/usr/bin") is None,
+        reason="needs bubblewrap",
+    ),
+]
 
 
 class Survivor:

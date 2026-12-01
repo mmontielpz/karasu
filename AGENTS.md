@@ -60,11 +60,28 @@ Use the `ai-sdlc` command from the distribution pinned in the
 - The brief states an active-time budget. Stop and ask when it is reached.
 - Report time, tokens and cost only when measured; otherwise `UNKNOWN`.
 
+## Simplicity
+
+KISS, YAGNI, DRY. Deterministic first: use a script or existing tool before model reasoning.
+Choose the cheapest check that covers the risk, add no abstraction without a present need, and
+report briefly, linking evidence instead of copying it.
+
+## Checkpoints and preservation
+
+Zero local-only work at checkpoints: commit and push every checkpoint, whether PASS, PARTIAL,
+BLOCKED or rejected, to `work/<mission>`. End the message with `Acceptance: none`.
+**Preservation is not acceptance.** Open a Draft PR; `main` changes only when the owner accepts
+an exact head SHA. Enable the guard once: `git config core.hooksPath .githooks` (it is not
+branch protection).
+
 ## Requires explicit authorization
 
 Neither a PASS nor acceptance grants these:
 
-- Commit, push, merge, tag, release, deploy or publish; creating a remote.
+- Merge, tag, release, deploy or publish; creating a remote; changing visibility.
+- Force push, branch deletion, or a push anywhere other than `work/*` and `preserve/*`.
+  Standing authority (owner, 2026-12-01) covers commit and ordinary push to those two, inside
+  an authorized mission, after screening for secrets and confidential material.
 - Adding a dependency or a license; using a paid service.
 - Destructive operations.
 - Copying or adapting code from any other repository
@@ -94,18 +111,18 @@ blocked action is never bypassed.
 
 | When | Run |
 | --- | --- |
-| While working on behavior | Tests for the touched modules, `ruff check`, `ruff format --check` |
-| Documentation-only change | `git diff --check`, link review and any test that reads a changed file |
-| Before committing | The full block below |
-| Final handoff | The checks agreed at Gate 1 |
+| Fast local check | `uv run pytest -m "not slow"`, `ruff check`, `ruff format --check` |
+| Impact | Fast check plus the `slow` modules covering what changed (table below) |
+| Every push | CI: the whole suite, no test skipped ([workflow](.github/workflows/ci.yml)) |
+| Qualification | When a mission requires it: 20-repeat lifecycle, negative controls, live checks |
+| Documentation-only change | `git diff --check`, link review; CI covers the rest |
 
-Reused earlier results are labelled as historical, never as a new run.
+| Changed | Add |
+| --- | --- |
+| `providers/`, `dispatch.py`, `storage/runs.py` | `test_claude_code`, `test_cleanup_truth`, `test_authorization`, `test_live_planning`, `test_lifecycle` |
+| `ui/`, `app/controller.py`, `app/timeline.py` | `test_workspace_ui`, `test_planning_experience`, `test_interface`, `test_live_planning` |
+| `app/governed.py` | `test_governed` |
+| `conftest.py`, test helpers, `pyproject.toml`, `uv.lock`, migrations, unsure | `uv run pytest` |
 
-## Verify before committing
-
-```sh
-uv sync --locked
-uv run pytest
-uv run ruff check .
-uv run ruff format --check .
-```
+Never remove or skip a test to save time. Report the final handoff against the pushed SHA and
+its CI result; label reused results as historical.

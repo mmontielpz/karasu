@@ -25,10 +25,13 @@ from karusu.domain import ErrorCode, RunStatus
 from karusu.providers import ProviderError
 from karusu.providers.claude_code import ClaudeCodeProvider
 
-pytestmark = pytest.mark.skipif(
-    sys.platform != "linux" or shutil.which("bwrap", path="/usr/bin") is None,
-    reason="needs bubblewrap",
-)
+pytestmark = [
+    pytest.mark.slow,
+    pytest.mark.skipif(
+        sys.platform != "linux" or shutil.which("bwrap", path="/usr/bin") is None,
+        reason="needs bubblewrap",
+    ),
+]
 REPEATS = int(os.environ.get("KARUSU_LIFECYCLE_REPEATS", "1"))
 REPORT = os.environ.get("KARUSU_LIFECYCLE_REPORT")
 ENDINGS = {

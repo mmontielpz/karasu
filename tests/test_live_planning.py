@@ -26,6 +26,8 @@ from karusu.ui.dialogs import ReviewDialog
 from karusu.ui.timeline import RequestCard
 from karusu.ui.workspace_app import WorkspaceApp
 
+pytestmark = pytest.mark.slow
+
 
 def bounded(coroutine: Coroutine) -> Any:
     return asyncio.run(asyncio.wait_for(coroutine, 30))

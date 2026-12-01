@@ -19,6 +19,8 @@ from karusu.domain import AuthorizationError, RunStatus, ValidationError
 from karusu.providers import instance, residents
 from karusu.providers.residents import RUN_PREFIX
 
+pytestmark = pytest.mark.slow
+
 LINUX_SANDBOX = os.access("/usr/bin/bwrap", os.X_OK)
 
 

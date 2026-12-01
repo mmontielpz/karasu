@@ -12,6 +12,8 @@ from textual.widgets import Button, Checkbox, Collapsible, Static
 from karusu.ui.dialogs import ReviewDialog
 from karusu.ui.timeline import split_plan
 
+pytestmark = pytest.mark.slow
+
 
 @pytest.fixture
 def bench(tmp_path: Path):

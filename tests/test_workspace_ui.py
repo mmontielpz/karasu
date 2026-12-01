@@ -19,6 +19,8 @@ from karusu.ui.dialogs import GateDialog, ProposalDialog, RunDialog, TextDialog
 from karusu.ui.mascot import MascotView
 from karusu.ui.workspace_app import WorkspaceApp, effective_layout
 
+pytestmark = pytest.mark.slow
+
 WIDE = (150, 44)
 
 

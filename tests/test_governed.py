@@ -45,6 +45,8 @@ from karusu.providers.fake import HANG, FakeProvider
 from karusu.storage import WorkspaceStore
 from karusu.storage import serialization as codec
 
+pytestmark = pytest.mark.slow
+
 PYTHON = os.path.realpath(sys.executable)
 PASSING = (PYTHON, "-c", "print('checked')")
 FAILING = (PYTHON, "-c", "raise SystemExit(1)")
