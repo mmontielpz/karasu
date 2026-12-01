@@ -386,14 +386,20 @@ def test_only_verified_absence_lifts_the_block(
     bounded(scenario())
 
 
-def test_another_boot_is_proof_of_absence(bench: Bench, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_restart_alone_proves_nothing(bench: Bench, monkeypatch: pytest.MonkeyPatch) -> None:
     async def scenario() -> None:
         controller = await bench.open()
         await choose_live(controller)
         controller.store.record_unconfirmed_probe("claude-code", "karusu-probe-x", "earlier")
-        controller._dispatcher._scan = lambda: {1}  # Not consulted across a restart.
-        assert controller.cleanup_blocked
+        controller._dispatcher._scan = lambda: {1}  # Still consulted after a restart.
+        assert controller.verify_cleanup().found and controller.cleanup_blocked
+        controller._dispatcher._scan = lambda: set()
+        with monkeypatch.context() as patched:
+            patched.setattr("karusu.dispatch.boot_id", lambda: "")  # Boot unidentified.
+            assert controller.verify_cleanup().unknown and controller.cleanup_blocked
         assert controller.verify_cleanup().lifted == 1 and not controller.cleanup_blocked
+        recorded = [e.attributes for e in controller.store.list_events()]
+        assert any(a.get("absence_method") == "scan_after_restart" for a in recorded)
         await controller.shutdown()
 
     bounded(scenario())

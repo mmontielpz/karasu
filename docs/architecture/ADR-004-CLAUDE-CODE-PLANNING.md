@@ -242,3 +242,32 @@ established, and nothing here settles that.
 - The independent check sees only processes of this user that `/proc` exposes; one that left
   the sandbox with neither the mount, the directory nor the argument would not be seen.
 - If the block was caused in this process, it lasts until restart even after abandoning.
+
+## Amendment (KARUSU-010-R4, cleanup proof and confirmation)
+
+- Date: 2026-12-01 UTC
+- Basis: a separate-context review of R3 (CHANGES_REQUIRED) and owner decisions
+- Status: **implemented and verified offline only; no live request; review pending**
+
+The R3 amendment above is kept as written. Its cleanup guarantee **did not hold**: an
+interruption during the independent check, or an unconfirmed sign-in probe, could be recorded
+as confirmed. Its blocking rule is replaced by this one.
+
+- **Proof.** Cleanup is `confirmed` only when every sandbox the run opened was then found
+  empty by the independent check, within the limit. The check is synchronous, so no
+  cancellation lands inside it. A finished or cancelled task proves nothing.
+- **Blocks.** A live run without that proof, or a readiness probe recorded as unconfirmed,
+  blocks live requests, across restarts and abandonment. Only a later look that finds no
+  KARUSU sandbox process, with the current boot identified, lifts it. A restart alone does
+  not. The original record is kept. Finished live runs saved without a confirmation read
+  `unknown` and do not block; unfinished ones block.
+- **One instance.** An abstract Unix socket claim admits one live user per **network
+  namespace** and user. The process scan covers one **process namespace**, and processes of
+  this user that `/proc` lets it read. Neither is a machine-wide guarantee. A process counts
+  if it mounts or works in a run directory, or has an argument that is a path into one.
+- **Confirmation** is used once and binds the SHA-256 of the bytes written to the CLI, the
+  disclosure, provider, model, CLI version, binary and configuration digests. The adapter
+  rechecks them before starting. Text that cannot be shown is refused.
+- **Gate.** Send is enabled only after every line of the destination, boundaries and typed
+  text has been in view and the person marks it reviewed. The exact added wording is
+  available there, collapsed. This records an act, not comprehension.

@@ -54,29 +54,37 @@ def check_plan(reply: str) -> PlanCheck:
         return PlanCheck(None, "not_json")
     if not isinstance(data, dict):
         return PlanCheck(None, "not_object")
+    sizes = {key: data.get(key, []) for key, *_ in SECTIONS}
+    # Item counts of whatever parsed, kept for a rejection too. Never the items.
+    counts = " ".join(
+        f"{key}={len(items) if isinstance(items, list) else 'unknown'}"
+        for key, items in sizes.items()
+    )
+
+    def rejected(reason: str) -> PlanCheck:
+        return PlanCheck(None, reason, counts)
+
     summary = data.get("summary")
     if summary is not None and (reason := _problem(summary, MAX_SUMMARY_CHARS)):
-        return PlanCheck(None, reason)
+        return rejected(reason)
     lines = [summary.strip()] if summary else []
-    counts = []
     for key, title, fewest, most in SECTIONS:
         if key not in data and fewest:
-            return PlanCheck(None, "missing_key")
+            return rejected("missing_key")
         items = data.get(key, [])
         if not isinstance(items, list):
-            return PlanCheck(None, "wrong_type")
+            return rejected("wrong_type")
         if len(items) < fewest:
-            return PlanCheck(None, "empty")
+            return rejected("empty")
         if len(items) > most:
-            return PlanCheck(None, "too_many_items")
+            return rejected("too_many_items")
         for item in items:
             if reason := _problem(item, MAX_ITEM_CHARS):
-                return PlanCheck(None, reason)
+                return rejected(reason)
         if items:
             lines += ["", title] if lines else [title]
             if key == "steps":
                 lines += [f"  {n}. {item.strip()}" for n, item in enumerate(items, 1)]
             else:
                 lines += [f"  - {item.strip()}" for item in items]
-        counts.append(f"{key}={len(items)}")
-    return PlanCheck("\n".join(lines), shape=" ".join(counts))
+    return PlanCheck("\n".join(lines), shape=counts)

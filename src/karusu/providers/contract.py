@@ -5,7 +5,7 @@ and authentication. KARUSU never passes it a credential and never reads one.
 """
 
 import re
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Protocol
@@ -115,6 +115,8 @@ class RunRequest:
     # survive every ending, including cancellation, and never hold provider content.
     observed: dict[str, str | int] = field(default_factory=dict, compare=False)
     ledger: CleanupLedger = field(default_factory=CleanupLedger, compare=False)
+    # What a person confirmed for a live run: payload digest and provider identity.
+    confirmed: Mapping[str, str] = field(default_factory=dict, compare=False)
 
 
 class ProviderEventKind(StrEnum):

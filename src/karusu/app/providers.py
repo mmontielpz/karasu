@@ -3,7 +3,6 @@
 from dataclasses import dataclass
 
 from karusu.providers import Provider, ProviderStatus, claude_code
-from karusu.providers.planning import FORMAT_INSTRUCTION
 from karusu.providers.simulated import SIMULATED_PROVIDER_ID
 
 
@@ -17,11 +16,12 @@ class Planner:
     timeout_seconds: float
     sign_in: str = ""  # The vendor's own sign-in command, shown to the person; never run.
     model: str = ""  # The model the configuration requires and checks.
-    disclosure: str = ""  # What leaves this machine with a request, shown before sending.
+    summary: str = ""  # Always in view before sending.
+    details: str = ""  # The exact wording, available before sending.
 
 
 LIVE_PROVIDERS = (claude_code.PROVIDER_ID,)  # Whether registered now or not.
-_LABELS = {SIMULATED_PROVIDER_ID: "Simulated planner", claude_code.PROVIDER_ID: "Claude Code"}
+_LABELS = {SIMULATED_PROVIDER_ID: "Simulated provider", claude_code.PROVIDER_ID: "Claude Code"}
 
 
 def provider_label(provider: str) -> str:
@@ -29,7 +29,7 @@ def provider_label(provider: str) -> str:
     return _LABELS.get(provider, provider)
 
 
-SIMULATED_PLANNER = Planner(SIMULATED_PROVIDER_ID, "Simulated planner", False, 600.0)
+SIMULATED_PLANNER = Planner(SIMULATED_PROVIDER_ID, "Simulated provider", False, 600.0)
 
 
 def live_planner(repository: str) -> tuple[Provider, Planner]:
@@ -37,20 +37,6 @@ def live_planner(repository: str) -> tuple[Provider, Planner]:
     no credential."""
     adapter = claude_code.ClaudeCodeProvider(enabled=True, repository=repository)
     return adapter, describe_live(adapter)
-
-
-def _disclosure(label: str) -> str:
-    """Accurate for the planning path, which attaches no brief, record or earlier message."""
-    return (
-        f"Sent through {label}'s own subscription sign-in, which identifies your account:\n"
-        "1. your text, below;\n"
-        f'2. added by KARUSU: "{FORMAT_INSTRUCTION}"\n'
-        f"3. added by {label} itself: its own instructions and context, such as details of the "
-        "environment it runs in. KARUSU does not see or control all of it.\n"
-        "Your repository is not mounted in the sandbox, and KARUSU attaches no file, record or "
-        "earlier message. Whatever you type or paste is sent.\n"
-        "Uses your subscription. The program may retry. No usage or cost cap is guaranteed."
-    )
 
 
 def describe_live(adapter: claude_code.ClaudeCodeProvider) -> Planner:
@@ -61,7 +47,7 @@ def describe_live(adapter: claude_code.ClaudeCodeProvider) -> Planner:
         claude_code.PLANNING_TIMEOUT_SECONDS,
         adapter.sign_in_instruction(),
         claude_code.MODEL,
-        _disclosure("Claude Code"),
+        *adapter.disclosure_parts(),
     )
 
 

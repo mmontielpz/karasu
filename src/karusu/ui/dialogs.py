@@ -4,11 +4,15 @@ from collections.abc import Sequence
 from typing import ClassVar
 
 from textual.app import ComposeResult
+from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.content import Content
+from textual.message import Message
 from textual.screen import ModalScreen
 from textual.widgets import (
     Button,
+    Checkbox,
+    Collapsible,
     Input,
     Label,
     RadioButton,
@@ -135,6 +139,103 @@ class GateDialog(Dialog):
         if not note:
             raise ValidationError("enter a reference for the record")
         return note
+
+
+class _ReviewBody(VerticalScroll):
+    """Scrolls without animation, and says when the view moves."""
+
+    class Moved(Message):
+        pass
+
+    def watch_scroll_y(self, old: float, new: float) -> None:
+        super().watch_scroll_y(old, new)
+        self.post_message(self.Moved())
+
+
+class ReviewDialog(Dialog):
+    """The gate for a live request. Sending needs every line of the required content to have
+    been on screen, then an explicit act. That records a decision, not comprehension.
+
+    Returns True to send. A change of size or content starts the review again.
+    """
+
+    BINDINGS: ClassVar = [
+        Binding("pagedown", "read(1)", "Read on", key_display="PgDn", priority=True),
+        Binding("pageup", "read(-1)", "Back", show=False, priority=True),
+    ]
+    confirm_label = "Send"
+    submit_on_ctrl_s = False
+
+    def __init__(self, provider: str, summary: str, text: str, details: str) -> None:
+        super().__init__()
+        self.heading = f"Send to {provider}?"
+        self.summary, self.text, self.details = summary, text, details
+        self._shown: set[int] = set()  # Rows of the content that have been in view.
+        self._layout: tuple[int, ...] = (0,)  # Terminal size, view height, content height.
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="dialog"):
+            yield Static(self.heading, id="dialog-title", markup=False)
+            with _ReviewBody(id="dialog-body"):
+                yield Static(self.summary, id="review-summary", markup=False)
+                yield Static(f"Your text:\n{self.text}", id="review-text", markup=False)
+                yield Collapsible(
+                    Static(self.details, markup=False), title="Exact wording, with what is added"
+                )
+            yield Static("", id="dialog-error", markup=False)
+            with Horizontal(id="dialog-buttons"):
+                yield Button(self.cancel_label, id="cancel")
+                yield Checkbox("Not reviewed", id="reviewed", disabled=True, compact=True)
+                yield Button(self.confirm_label, id="confirm", variant="primary", disabled=True)
+
+    def on_mount(self) -> None:
+        super().on_mount()
+        self.set_interval(0.1, self._observe)  # Layout settles after mounting and resizing.
+        self.call_after_refresh(self._observe)
+
+    def on__review_body_moved(self) -> None:
+        self._observe()
+
+    def _observe(self) -> None:
+        body = self.query_one("#dialog-body", _ReviewBody)
+        height, total = body.scrollable_content_region.height, body.virtual_size.height
+        layout = (*self.app.size, height, total)
+        if layout != self._layout:  # Resized or changed: review again.
+            self._layout, self._shown = layout, set()
+            self.query_one("#reviewed", Checkbox).value = False
+        if not self.is_current or height <= 0 or total <= 0:
+            return
+        top = int(body.scroll_y)
+        self._shown.update(range(top, top + height))
+        self._update()
+
+    @property
+    def complete(self) -> bool:
+        total = self._layout[-1]
+        return total > 0 and self._shown.issuperset(range(total))
+
+    def _update(self) -> None:
+        box = self.query_one("#reviewed", Checkbox)
+        box.disabled = not self.complete
+        self.query_one("#confirm", Button).disabled = not (self.complete and box.value)
+        self.query_one("#dialog-error", Static).update(
+            "" if self.complete else "PgDn reads on. Send needs the whole text shown."
+        )
+
+    def on_checkbox_changed(self, event: Checkbox.Changed) -> None:
+        # In words, since the mark alone differs only by color.
+        event.checkbox.label = "Reviewed" if event.value else "Not reviewed"
+        self._update()
+
+    def action_read(self, direction: int) -> None:
+        body = self.query_one("#dialog-body", _ReviewBody)
+        step = max(1, body.scrollable_content_region.height)
+        body.scroll_to(y=body.scroll_y + direction * step, animate=False, force=True)
+
+    def result(self) -> bool:
+        if not (self.complete and self.query_one("#reviewed", Checkbox).value):
+            raise ValidationError("review the whole request first")
+        return True
 
 
 class RecordDialog(Dialog):

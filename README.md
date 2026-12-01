@@ -42,6 +42,7 @@ uv run karusu --help
 | `F2` `F3` `F4` | Dual, Quad, Focus |
 | `F5` `F6` `F7` `F8` | Execution, Planning, Workspace, Environment |
 | `Enter`, `Ctrl+J`, `Esc` | In Planning: send, new line, cancel the request |
+| `Ctrl+T`, `v` | Check processes after an unconfirmed cleanup; switch the activity pane |
 | `Ctrl+N` | In Planning: propose a mission |
 | `a`, `r`, `x`, `y`, `n` | In Execution: authorize, run, stop, accept, reject |
 | `F1`, `Ctrl+Q` | All keys, quit |

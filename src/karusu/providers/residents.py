@@ -1,8 +1,8 @@
 """Which processes still belong to KARUSU sandboxes. Linux only.
 
 A second look that does not rely on how a process was started: it ignores parents, groups and
-sessions, and finds any process whose arguments, working directory or mounts name a run's
-directory. A confined process keeps that mount even if it detached.
+sessions, and finds any process that mounts a run's directory, works in it, or has an argument
+that is a path into it. A confined process keeps that mount even if it detached.
 
 It can only report what it can read. A process of this user that cannot be read makes the
 answer unknown (`OSError`), never "nothing found". Processes outside this process namespace
@@ -18,6 +18,19 @@ RUN_PREFIX = "karusu-run-"  # Names of the temporary directories every sandbox m
 PROBE_PREFIX = "karusu-probe-"
 
 
+def _contains(text: bytes, marker: bytes) -> bool:
+    return marker in text
+
+
+def _argument_under(cmdline: bytes, marker: bytes) -> bool:
+    """An argument that is itself a path into such a directory. Text that merely mentions
+    the name, such as a shell command or a search pattern, is not a resident."""
+    return any(
+        argument.startswith(b"/") and any(part.startswith(marker) for part in argument.split(b"/"))
+        for argument in cmdline.split(b"\0")
+    )
+
+
 def residents(marker: str) -> set[int]:
     wanted = marker.encode()
     found = set()
@@ -25,9 +38,9 @@ def residents(marker: str) -> set[int]:
     for entry in os.scandir(PROC):
         if not entry.name.isdigit() or int(entry.name) == os.getpid():
             continue
-        for name in ("cmdline", "mountinfo"):
+        for name, names in (("cmdline", _argument_under), ("mountinfo", _contains)):
             try:
-                if wanted in (PROC / entry.name / name).read_bytes():
+                if names((PROC / entry.name / name).read_bytes(), wanted):
                     found.add(int(entry.name))
             except PermissionError:
                 with suppress(OSError):  # Gone meanwhile: nothing left to read.

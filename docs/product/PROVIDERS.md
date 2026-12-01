@@ -38,13 +38,14 @@ Live planning is off by default and not yet validated in the product.
 1. Start `karusu --live-planning`, go to Planning and press `Ctrl+O` to choose Claude Code.
    This checks readiness without a model request. The executable and the sign-in directory
    must be outside the repository.
-2. Write the request, press `Enter` (`Ctrl+J` adds a line), read the confirmation and confirm. Sent through the
+2. Write the request and press `Enter` (`Ctrl+J` adds a line). Read to the end (`PgDn` if
+   needed), mark it reviewed and choose Send. Each confirmation sends once. Sent through the
    CLI's own subscription sign-in: your text, a fixed reply-format instruction added by
    KARUSU, and the instructions and context the CLI adds itself, which KARUSU does not see or
    control in full. KARUSU attaches no file, record or earlier message, and the repository is
    not mounted in the sandbox. The CLI may retry a request.
-3. `Esc` or `Ctrl+T` cancels. A valid plan is shown and saved; anything else saves nothing and says
-   why. Saved plans return when the workspace is reopened.
+3. `Esc` or `Ctrl+T` cancels. A valid plan is shown and saved; anything else saves nothing and
+   its card says why. Saved plans return when the workspace is reopened.
 
 ## Operating limits
 
@@ -54,10 +55,14 @@ Live planning is off by default and not yet validated in the product.
 - One reply only: at most 10 steps and 5 risks, each one line of at most 240 characters. A
   reply outside these bounds, or one the CLI tries to continue, is rejected whole; its text
   is not kept, only the reason and size.
-- `Esc` cancels. Every request stays in the conversation with its outcome, duration and
-  cleanup state, also after reopening without the live option.
-- If cleanup cannot be confirmed, live requests are blocked. Check your processes, abandon
-  the request with `Ctrl+T`, then restart KARUSU.
+- Every request stays in the conversation with its outcome and duration, also after reopening
+  without the live option. Identity and usage are under Details; cleanup is mentioned on a
+  card only when it is unconfirmed or unknown. `F5` shows the activity pane; `v` switches it
+  between planning and the selected mission.
+- If cleanup cannot be confirmed, live requests are blocked, also after a restart. End the
+  listed processes yourself, then press `Ctrl+T` in Planning to check. Abandoning a request
+  does not lift the block.
+- One KARUSU at a time may use the live planner (per user and network namespace).
 - Everything you type in a live request reaches the provider.
 - A plan is unverified model output.
 - Needs `/usr/bin/bwrap` with unprivileged user namespaces and `/usr/bin/python3`.

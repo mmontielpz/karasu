@@ -44,8 +44,12 @@ Planning
   Enter send        Ctrl+J new line (Shift+Enter where the terminal reports it)
   Esc cancel the running request          Ctrl+S also sends
   Ctrl+N propose a mission   Ctrl+R add a requirement or decision
-  Ctrl+T stop or abandon     Ctrl+O choose the planner and check it
-  Tab to a plan section, Enter opens it
+  Ctrl+T stop, check processes or abandon    Ctrl+O choose the planner and check it
+  Tab to a plan section or Details, Enter opens it
+  Live send: read to the end (PgDn), mark it reviewed (Space), then Send
+
+Activity (F5)
+  v switches between planning and the selected mission
 
 Execution (when focus is in the pane; only possible actions are listed below)
   s submit     a authorize     r run          x stop run
@@ -81,14 +85,14 @@ class WorkspaceApp(App[None]):
     # Priority, so the layout keys also work while typing.
     BINDINGS: ClassVar = [
         Binding("f1", "help", "Help", priority=True),
-        Binding("f2", "layout('dual')", "Dual", priority=True),
-        Binding("f3", "layout('quad')", "Quad", priority=True),
-        Binding("f4", "toggle_focus", "Focus", priority=True),
+        Binding("f2", "layout('dual')", "Dual", priority=True, show=False),
+        Binding("f3", "layout('quad')", "Quad", priority=True, show=False),
+        Binding("f4", "toggle_focus", "Focus", priority=True, show=False),
         Binding("f5", "pane('execution')", "Execution", priority=True, show=False),
         Binding("f6", "pane('planning')", "Planning", priority=True, show=False),
         Binding("f7", "pane('workspace')", "Workspace", priority=True, show=False),
         Binding("f8", "pane('environment')", "Environment", priority=True, show=False),
-        Binding("ctrl+q", "quit", "Quit", priority=True),
+        Binding("ctrl+q", "quit", "Quit", priority=True, show=False),
         # Not priority: an open dialog takes Escape first.
         Binding("escape", "cancel_planning", "Cancel", show=False),
     ]

@@ -7,7 +7,7 @@ recorded is absent, and the views show it as unknown.
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
-from karusu.app.providers import provider_label
+from karusu.app.providers import LIVE_PROVIDERS, provider_label
 from karusu.domain import ActorKind, Message, ProviderRun, RunStatus, SessionKind
 from karusu.storage import WorkspaceStore
 
@@ -31,15 +31,13 @@ REASONS = {
     "rate_limited": "The provider reports a usage limit. Wait before trying again.",
     "provider_failure": "The provider or the connection failed. Try again.",
     "context_rejected": "The attached context was refused.",
+    "refused": "Refused before it started. Check the provider and confirm again.",
     "cancelled": "Cancelled by you. Nothing was saved.",
     "timed_out": "No reply in time. Nothing was saved.",
     "revoked": "Authority ended during the request.",
     "interrupted": "Closed without a result.",
 }
-UNCONFIRMED = (
-    "Cleanup NOT confirmed: a provider process may still run. Live requests are blocked. "
-    "Ctrl+T in Planning checks processes."
-)
+UNCONFIRMED = "Cleanup NOT confirmed: a provider process may still run."
 
 
 @dataclass(frozen=True)
@@ -51,11 +49,12 @@ class Entry:
     run: ProviderRun | None = None
     facts: Mapping[str, str | int] = field(default_factory=dict)
     running: bool = False  # Being driven by this process now.
+    live: bool = False  # By the provider's identity, whatever else was recorded.
 
     @property
     def state(self) -> str:
         if self.run is None:
-            return "message"
+            return "refused" if "refused_message" in self.facts else "message"
         if self.run.status is not RunStatus.RUNNING:
             return self.run.status.value
         if self.facts.get("cleanup") == "unconfirmed":
@@ -65,7 +64,7 @@ class Entry:
     @property
     def provider(self) -> str:
         if self.run is None:
-            return ""
+            return provider_label(str(self.facts.get("provider", "")))
         return str(self.facts.get("provider_name") or provider_label(self.run.provider))
 
     @property
@@ -74,7 +73,7 @@ class Entry:
         if state == "cleanup_unconfirmed":
             return UNCONFIRMED
         if state == "unfinished":
-            return "Never finished. Press Ctrl+T to abandon it."
+            return "Never finished."
         if state in ("running", "completed", "message"):
             return ""
         reason = str(self.facts.get("reason") or self.run.error or state)
@@ -105,6 +104,12 @@ def planning_timeline(
                 claimed.add(message.id)
                 break
     timed = [(m.created_at, 0, Entry(m.id, m)) for m in messages if m.id not in claimed]
+    refused = store.refusals()
+    timed += [
+        (m.created_at, 0, Entry(f"refused-{m.id}", facts=refused[m.id]))
+        for m in messages
+        if m.id in refused
+    ]
     latest = runs[-1].id if runs else None
     timed += [
         (
@@ -116,6 +121,7 @@ def planning_timeline(
                 run,
                 facts.get(run.id, {}),
                 running and run.id == latest and run.status is RunStatus.RUNNING,
+                run.provider in LIVE_PROVIDERS,
             ),
         )
         for run in runs

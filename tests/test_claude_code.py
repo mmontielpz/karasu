@@ -142,8 +142,17 @@ def plan(
     session = session or planning_session(store)
     limit = options.pop("cleanup_limit", 3.0)
     runner = Dispatcher(store, [adapter], poll_seconds=0.01, cleanup_limit_seconds=limit)
-    options.setdefault("confirmation", Confirmation.of(instruction, "shown"))
-    return bounded(runner.plan(session.id, "claude-code", instruction, actor=HUMAN, **options))
+    return bounded(confirmed_plan(runner, session.id, instruction, **options))
+
+
+async def confirmed_plan(
+    runner: Dispatcher, session_id: str, instruction: str = "Plan", **options: Any
+) -> RunResult:
+    """Check readiness, confirm what the provider would send, then ask."""
+    if "confirmation" not in options:
+        await runner.discover()
+        options["confirmation"] = runner.confirmation("claude-code", instruction)
+    return await runner.plan(session_id, "claude-code", instruction, actor=HUMAN, **options)
 
 
 def request(workspace_root: Path, **changes: Any) -> RunRequest:
@@ -226,12 +235,13 @@ def test_every_flag_used_must_be_supported(cli: CliDouble, flag: str, workdir: P
 
 
 def test_version_is_checked_again_at_launch(store: WorkspaceStore, cli: CliDouble) -> None:
-    adapter = provider(cli)
-
     class Upgraded(DoubleProvider):
+        armed = False
+
         async def status(self) -> ProviderStatus:
-            status = await adapter.status()
-            cli.configure(version="9.9.9 (Claude Code)")
+            status = await super().status()
+            if self.armed:  # The CLI changes between the readiness check and the start.
+                cli.configure(version="9.9.9 (Claude Code)")
             return status
 
     changed = Upgraded(
@@ -242,7 +252,16 @@ def test_version_is_checked_again_at_launch(store: WorkspaceStore, cli: CliDoubl
         managed_paths=(),
         config_directory=dedicated(cli.path.parent),
     )
-    outcome = plan(store, changed)
+    runner = Dispatcher(store, [changed], poll_seconds=0.01)
+    session = planning_session(store)
+
+    async def scenario() -> RunResult:
+        await runner.discover()
+        confirmation = runner.confirmation("claude-code", "Plan")
+        changed.armed = True
+        return await confirmed_plan(runner, session.id, confirmation=confirmation)
+
+    outcome = bounded(scenario())
     assert outcome.error is ErrorCode.UNSUPPORTED_CAPABILITY and cli.runs == []
 
 
@@ -569,6 +588,11 @@ def test_environment_is_an_allowlist(store: WorkspaceStore, cli: CliDouble) -> N
 # Streaming and results
 
 
+def test_a_fenced_plan_is_accepted(store: WorkspaceStore, cli: CliDouble) -> None:
+    cli.configure(stream=(init(), result(result=f"```json\n{PLAN}\n```")))
+    assert plan(store, provider(cli)).text == RENDERED
+
+
 def test_successful_stream_yields_only_a_validated_plan(
     store: WorkspaceStore, cli: CliDouble
 ) -> None:
@@ -621,6 +645,8 @@ def test_a_reply_outside_the_bounds_is_rejected_with_its_reason(
     facts = store.run_facts()[outcome.run.id]
     assert (facts["reason"], facts["cleanup"]) == (reason, "confirmed")
     assert facts["reply_bytes"] == len(reply.encode())
+    assert facts["output_units"] == 20  # Reported with this reply, so recorded.
+    assert (facts["reply_shape"] == "unknown") is (reason in ("not_json", "not_object"))
 
 
 def test_a_plan_at_every_bound_is_accepted(store: WorkspaceStore, cli: CliDouble) -> None:
@@ -696,8 +722,12 @@ def test_every_run_records_who_what_and_how_it_ended(store: WorkspaceStore, cli:
     outcome = plan(store, provider(cli), instruction="Plan it")
     facts = store.run_facts()[outcome.run.id]
     assert facts["confirmation"] == "per_request" and facts["confirmed_at"]
-    assert facts["request_sha256"] == hashlib.sha256(b"Plan it").hexdigest()
-    assert facts["disclosure_sha256"] == hashlib.sha256(b"shown").hexdigest()
+    sent = f"Plan it\n\n{FORMAT_INSTRUCTION}".encode()
+    assert facts["payload_sha256"] == hashlib.sha256(sent).hexdigest()
+    assert cli.runs[0]["stdin"].encode() == sent
+    shown = adapter_module.disclosure().encode()
+    assert facts["disclosure_sha256"] == hashlib.sha256(shown).hexdigest()
+    assert (facts["admitted_cli"], facts["bound_model"]) == ("2.1.333", "claude-sonnet-5-5")
     assert (facts["provider_name"], facts["model"]) == ("Claude Code", "claude-sonnet-5-5")
     assert (facts["cli_version"], facts["binary_sha256"]) == ("2.1.333", "test-double")
     assert facts["config_sha256"] == adapter_module.configuration_digest()
@@ -714,11 +744,17 @@ def test_identity_not_reported_stays_absent(store: WorkspaceStore, cli: CliDoubl
     assert "model" not in facts and "cli_version" not in facts
 
 
-@pytest.mark.parametrize("given", [None, ("Another request", "shown")])
+def unrelated_confirmation() -> Confirmation:
+    return Confirmation(
+        provider="claude-code", payload_sha256="0" * 64, disclosure_sha256="0" * 64, identity=()
+    )
+
+
+@pytest.mark.parametrize("given", [None, "of something else"])
 def test_no_live_run_starts_without_its_confirmation(
-    store: WorkspaceStore, cli: CliDouble, given: tuple | None
+    store: WorkspaceStore, cli: CliDouble, given: str | None
 ) -> None:
-    confirmation = None if given is None else Confirmation.of(*given)
+    confirmation = None if given is None else unrelated_confirmation()
     with pytest.raises(AuthorizationError, match="confirmed"):
         plan(store, provider(cli), confirmation=confirmation)
     assert store.list_runs() == () and cli.calls == []
@@ -976,14 +1012,8 @@ def test_cancellation_removes_the_whole_process_tree(store: WorkspaceStore, cli:
 
         watcher = asyncio.create_task(once_running())
         session = planning_session(store)
-        outcome = await Dispatcher(store, [provider(cli)], poll_seconds=0.01).plan(
-            session.id,
-            "claude-code",
-            "Plan",
-            actor=HUMAN,
-            cancel=cancel,
-            confirmation=Confirmation.of("Plan", "shown"),
-        )
+        runner = Dispatcher(store, [provider(cli)], poll_seconds=0.01)
+        outcome = await confirmed_plan(runner, session.id, cancel=cancel)
         await watcher
         return outcome
 
@@ -997,15 +1027,7 @@ def test_cancelling_the_task_also_cleans_up(store: WorkspaceStore, cli: CliDoubl
 
     async def scenario() -> None:
         session = planning_session(store)
-        task = asyncio.create_task(
-            Dispatcher(store, [provider(cli)]).plan(
-                session.id,
-                "claude-code",
-                "Plan",
-                actor=HUMAN,
-                confirmation=Confirmation.of("Plan", "shown"),
-            )
-        )
+        task = asyncio.create_task(confirmed_plan(Dispatcher(store, [provider(cli)]), session.id))
         while len(cli.children) < 2:
             await asyncio.sleep(0.01)
         task.cancel()

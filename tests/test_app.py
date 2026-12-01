@@ -293,7 +293,7 @@ def test_a_stopped_reply_is_not_recorded(bench: Bench) -> None:
         await task
         assert [m.author for m in controller.messages()] == [ActorKind.HUMAN]
         assert controller.store.list_runs()[0].status is RunStatus.CANCELLED
-        assert bench.notices[-1][1] == "warning"
+        assert bench.notices == []  # The request's card alone reports it.
 
     run(bench, scenario)
 

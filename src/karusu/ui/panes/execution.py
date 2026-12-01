@@ -23,6 +23,7 @@ from karusu.ui.panes.base import Pane
 from karusu.ui.state import observe
 from karusu.ui.text import bullets, clean, clock, one_line
 from karusu.ui.timeline import activity_text as planning_facts
+from karusu.ui.timeline import details_text, earlier_text
 
 # Condition: symbol, theme color. Each differs by symbol and word, never by color alone.
 CONDITIONS = {
@@ -176,11 +177,20 @@ class ExecutionPane(Pane):
         Binding("b", "abandon", "Abandon run"),
         Binding("k", "cancel", "Cancel mission"),
         Binding("o", "scenario", "Outcome"),
+        Binding("v", "view", "Switch view"),
     ]
 
     def compose(self) -> ComposeResult:
         with VerticalScroll(id="planning-activity", can_focus=False):
             yield Static("", id="planning-facts", markup=False)
+            yield Collapsible(
+                Static("", id="planning-details", markup=False),
+                title="Details",
+                id="planning-details-box",
+            )
+            yield Collapsible(
+                Static("", id="planning-earlier", markup=False), id="planning-earlier-box"
+            )
         with Horizontal(id="summary"):
             yield MascotView(largest=SpriteSize.STANDARD, id="raven")
             yield Static("", id="situation", markup=False)
@@ -213,16 +223,28 @@ class ExecutionPane(Pane):
         return self.query_one("#missions", OptionList)
 
     def _show_planning(self) -> None:
-        """While planning is the work at hand, this pane shows it instead of a mission."""
+        """While planning is the subject, this pane shows it instead of a mission."""
         entries = self.controller.planning_activity()
+        changed = self.has_class("planning") != bool(entries)
+        focused = self.app.screen_stack[0].focused
+        held = focused is not None and self in focused.ancestors
         self.set_class(bool(entries), "planning")
         self.border_title = "Activity · F5" if entries else f"{self.TITLE} · {self.KEY}"
-        # Focusable only while it stays shown once focused: when no mission would replace it.
-        activity = self.query_one("#planning-activity")
-        activity.can_focus = bool(entries) and self.controller.selected_mission() is None
+        self.query_one("#planning-activity").can_focus = bool(entries)
         if entries:
-            facts = planning_facts(entries, datetime.now(UTC))
-            self.query_one("#planning-facts", Static).update(facts)
+            latest = [entry for entry in entries if entry.run is not None][-1]
+            self.query_one("#planning-facts", Static).update(
+                clean(planning_facts(entries, datetime.now(UTC)))
+            )
+            self.query_one("#planning-details", Static).update(clean(details_text(latest)))
+            earlier = earlier_text(entries)
+            box = self.query_one("#planning-earlier-box", Collapsible)
+            box.display = bool(earlier)
+            box.title = f"Earlier ({len(earlier)})"
+            self.query_one("#planning-earlier", Static).update(clean("\n".join(earlier)))
+        if changed and held:  # Never leave focus on what is no longer shown.
+            self.app.screen_stack[0].set_focus(self.primary())
+        self.refresh_bindings()
 
     def refresh_view(self) -> None:
         self._show_planning()
@@ -311,6 +333,10 @@ class ExecutionPane(Pane):
     # Actions
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool:
+        if action == "view":
+            return self.controller.can_switch_activity
+        if self.has_class("planning"):
+            return False  # The mission and its actions are not on screen.
         if action == "scenario":
             return True
         view = getattr(self, "view", None)
@@ -440,6 +466,9 @@ class ExecutionPane(Pane):
                 "Cancelled in the workspace",
                 lambda reason: self.controller.cancel_mission(mission.id, reason=reason),
             )
+
+    def action_view(self) -> None:
+        self.controller.switch_activity()
 
     def action_scenario(self) -> None:
         choices = list(Scenario)

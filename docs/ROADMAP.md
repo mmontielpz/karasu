@@ -32,7 +32,8 @@ and the findings N1–N5 in the [backlog](#backlog) remain open.
 
 | Mission | Scope | Status |
 | --- | --- | --- |
-| KARUSU-010-R3 | Reliability, observability and minimum Developer Experience for live planning, in an isolated clone | Authorized 2026-12-01 UTC; offline only; acceptance pending |
+| KARUSU-010-R4 | Cleanup proof, single-use confirmation, simpler interface | Authorized 2026-12-01 UTC; offline only; C1 exceeded its line limit (gate FAIL, kept), continuation authorized; review and acceptance pending |
+| KARUSU-010-R3 | Reliability, observability and minimum Developer Experience for live planning, in an isolated clone | **PARTIAL**; review verdict CHANGES_REQUIRED |
 | KARUSU-010, live planning | The qualified planner in the workspace ([ADR-004](architecture/ADR-004-CLAUDE-CODE-PLANNING.md#amendment-karusu-010-live-planning)) | Authorized 2026-12-01 UTC; live product validation and owner acceptance pending |
 
 ## Adoption milestones
@@ -118,6 +119,39 @@ Standing conditions: AI-SDLC Lite stays frozen except for separately authorized 
 corrections. A provider version is a compatibility condition; supported versions are widened
 only with recorded evidence.
 
+### Direction approved 2026-12-01 UTC
+
+Milestone definitions are unchanged; each stage still needs its own authorization.
+
+| Order | Stage | Relation |
+| --- | --- | --- |
+| 1 | Reliable native planning and simpler interface | KARUSU-010-R4 |
+| 2 | Focused separate-context review | before live use |
+| 3 | Live qualification and Gate 2 | KARUSU-010 |
+| 4 | Governed execution and recovery | KARUSU-011, 010 remainder |
+| 5 | Operational MVP | Milestone A |
+| 6 | Local Intelligence PoC (future) | G5 |
+| 7 | TAKO pilot | Milestone B; Milestone C evidence continues |
+| 8 | Professional Open Source Publication | Milestone D, after A and B |
+| 9 | Hybrid and multi-provider engineering | G3, G4, G5 |
+
+**Local Intelligence PoC (not started):** explore deterministic tools, small local models and
+bounded coding agents under Minimum Sufficient Intelligence, so engineering continues when
+commercial provider quotas are exhausted. No inference, routing or KERN integration now.
+
+**Repository-first engineering after R4 (future):** return to GitHub Flow with a protected
+main, feature branches, Pull Requests, CI and exact-revision review. No settings, remote
+branch, push, publication or visibility change is authorized by this record.
+
+### Recorded deviations (none waived)
+
+- R3: skill installed after the baseline; checkpoint A 1111 lines over its 1100 stop, not
+  measured; B started before A verified; A-3 partial; an unexplained 80x24 test failure; an
+  empty checkpoint diff; B-5/B-7 gap and a removed test undeclared; the lifecycle campaign
+  never interrupted the independent check.
+- R4: C1 1158 lines over its 750 limit, measured only at its end; no C0 gate record before
+  C1; result record initialized late.
+
 ## Mission mapping
 
 Mission identifiers and earlier decisions are unchanged. Generations group capability; they
@@ -130,7 +164,7 @@ are not a strict order of work.
 | G2 Product engineering and developer experience | 007, 007A, 008 (workspace groundwork); 012 re-scoped to TAKO adoption; 013; integrated terminal with its own safety design | 008 acceptance Pending |
 | G3 Claude Code and Codex | Codex part of 009; from the 010 remainder, agent roles and independent review across providers; from 011, the collaborative pilot | Deferred |
 | G4 Multi-provider | AGY | Deferred |
-| G5 Hybrid and local models | None yet | Not planned |
+| G5 Hybrid and local models | Local Intelligence PoC | Future; not authorized |
 | G6 Provider-independent capabilities | Potential KERN interoperability | Not planned |
 | G7 Adaptive autonomous engineering | None yet | Research |
 
@@ -264,6 +298,7 @@ residual risk: KARUSU claims no protection against a malicious process of the sa
 | B-55 | P | L | Session-scoped, revocable consent for bounded planning; per-request confirmation until separately approved | owner, deferred |
 | B-56 | F | T | Confirmation needs scrolling at 80x24; the activity pane is unreachable there while a mission is selected; status line repeats the card | R3 captures |
 | B-57 | H | T | Shift+Enter reaches the application on real terminals (only headless tested; Ctrl+J works) | R3 |
+| B-58 | D | T | R4 resolves B-56 offline; the process scan and instance claim are limited to one process and network namespace | R4 |
 
 ### Developer Experience backlog
 

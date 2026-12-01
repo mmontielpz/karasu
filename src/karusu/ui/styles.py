@@ -99,8 +99,13 @@ Tree {
     display: none;
     height: 1fr;
 }
-#planning-facts {
+#planning-activity Static {
     height: auto;
+}
+#planning-activity Collapsible, .card Collapsible.details {
+    border-top: none;
+    background: transparent;
+    padding: 0;
 }
 #pane-execution.planning #planning-activity {
     display: block;
@@ -223,6 +228,30 @@ ModalScreen {
 /* A gate shows exactly what is decided, however long; its buttons stay on screen. */
 GateDialog #dialog-body {
     max-height: 45vh;
+}
+ReviewDialog #dialog {
+    width: 96%;
+    max-width: 100;
+    height: 100%;
+    max-height: 100%;
+    padding: 0 1;
+}
+ReviewDialog #dialog-body {
+    height: 1fr;
+    max-height: 1fr;
+}
+ReviewDialog #dialog-body Static {
+    height: auto;
+}
+ReviewDialog #review-text {
+    margin-top: 1;
+}
+ReviewDialog #dialog-title, ReviewDialog #dialog-error {
+    height: 1;
+    margin: 0;
+}
+ReviewDialog Checkbox {
+    margin: 1 1 0 1;
 }
 #dialog TextArea {
     height: 5;

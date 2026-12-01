@@ -55,6 +55,9 @@ class RunRecords:
         continuing a run that did not complete, spends one of the approved attempts.
         """
         with self.transaction():
+            used = (annotations or {}).get("confirmation_id")
+            if used and self.confirmation_used(str(used)):
+                raise AuthorizationError("this confirmation has already started a request")
             session = self.get_session(session_id)
             session.require_open(session.kind)
             if session.provider is not None and session.provider.provider != provider:
@@ -171,6 +174,34 @@ class RunRecords:
         if actor.kind is not ActorKind.HUMAN:
             raise AuthorizationError("only a human can abandon a run")
         return self.finish_run(run_id, RunStatus.INTERRUPTED, actor=actor)
+
+    def confirmation_used(self, confirmation_id: str) -> bool:
+        return any(
+            a.get("confirmation_id") == confirmation_id for _, a in self._record_attributes()
+        )
+
+    def record_refusal(self, session_id: str, message_id: str, provider: str, reason: str) -> None:
+        """A request that was refused before any run: kept with the message that asked."""
+        with self.transaction():
+            self._append_event(
+                ExecutionEvent(
+                    workspace_id=self.workspace.id,
+                    kind=EventKind.ACTIVITY,
+                    summary="Request refused before it started",
+                    session_id=session_id,
+                    attributes={
+                        "refused_message": message_id,
+                        "provider": provider,
+                        "reason": reason,
+                    },
+                )
+            )
+
+    def refusals(self) -> dict[str, dict[str, str | int]]:
+        """Refused requests by the message that asked."""
+        return {
+            a["refused_message"]: a for _, a in self._record_attributes() if "refused_message" in a
+        }
 
     def record_unconfirmed_cleanup(self, run_id: str, facts: Mapping[str, str | int]) -> None:
         """An explicit cleanup failure. It is never rewritten, only followed by what is found.

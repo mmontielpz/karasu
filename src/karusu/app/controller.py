@@ -6,7 +6,8 @@ this module asks for transitions and shows what the store allowed. Use it from o
 
 import asyncio
 from collections.abc import Callable, Coroutine, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -38,6 +39,7 @@ from karusu.dispatch import (
     StreamEvent,
     StreamEventKind,
     Verification,
+    exact_text,
 )
 from karusu.domain import (
     MAX_MESSAGE_CHARS,
@@ -45,6 +47,7 @@ from karusu.domain import (
     Actor,
     ActorKind,
     AgentSession,
+    AuthorizationError,
     Conversation,
     Decision,
     DocumentReference,
@@ -64,6 +67,7 @@ from karusu.domain import (
     RunStatus,
     SessionKind,
     SessionStatus,
+    TransitionError,
     ValidationError,
 )
 from karusu.environment import EnvironmentReport, inspect_environment
@@ -147,6 +151,7 @@ class WorkspaceController:
         self.planner_readiness = ""
         self.planner_ready = True
         self.planning_outcome = ""  # How the latest attempt in this session ended.
+        self.activity_subject = "mission"  # Or "planning": whichever was chosen last.
         self._checking: asyncio.Task | None = None
         self._lock = lock
         self._listeners: list[Listener] = []
@@ -279,21 +284,24 @@ class WorkspaceController:
         return planning_timeline(self.store, self.messages(), running=self.planning_busy)
 
     def planning_activity(self) -> tuple[Entry, ...]:
-        """What the activity pane shows for planning: nothing while a mission needs it.
-
-        Planning is shown while it runs, while its pane is in use, or when there is no
-        mission to show instead.
-        """
+        """What the activity pane shows for planning: nothing while a mission is its subject."""
         if self._closed or self.live is not None:
             return ()
-        if not (
-            self.planning_busy
-            or self.preferences.pane == "planning"
-            or self.selected_mission() is None
-        ):
+        if self.activity_subject == "mission" and self.selected_mission() is not None:
             return ()
         entries = self.timeline()
         return entries if any(entry.run is not None for entry in entries) else ()
+
+    @property
+    def can_switch_activity(self) -> bool:
+        if self._closed or self.live is not None or self.selected_mission() is None:
+            return False
+        return bool(self.store.list_runs()) and any(e.run is not None for e in self.timeline())
+
+    def switch_activity(self) -> None:
+        """The person's change of subject. Nothing else moves it away from what they chose."""
+        self.activity_subject = "mission" if self.planning_activity() else "planning"
+        self._changed()
 
     @property
     def cleanup_blocked(self) -> bool:
@@ -301,14 +309,11 @@ class WorkspaceController:
 
     def confirm(self, text: str) -> Confirmation:
         """The person's confirmation of exactly this text and what they were just told."""
-        return Confirmation.of(text.strip(), self.planner.disclosure)
+        return self._dispatcher.confirmation(self.planner.provider, text)
 
-    def _matches(self, confirmation: Confirmation, content: str) -> bool:
-        expected = self.confirm(content)
-        return (confirmation.request_sha256, confirmation.disclosure_sha256) == (
-            expected.request_sha256,
-            expected.disclosure_sha256,
-        )
+    def decided(self, confirmation: Confirmation) -> Confirmation:
+        """The same confirmation, timed at the moment the person decided."""
+        return replace(confirmation, confirmed_at=datetime.now(UTC))
 
     def speaker(self, message: Message) -> str:
         """Who wrote an agent message, from the provider its session is bound to."""
@@ -362,15 +367,19 @@ class WorkspaceController:
             raise ValidationError("abandon the unfinished request first")
         if not self.planner_ready:
             raise ValidationError(f"{self.planner.label} is not ready")
-        content = text.strip()
-        if self.planner.live and not (confirmation and self._matches(confirmation, content)):
+        content = exact_text(text) if self.planner.live else text.strip()
+        if self.planner.live and not self._dispatcher.confirms(
+            confirmation, self.planner.provider, content
+        ):
             raise ValidationError("confirm this request before it is sent")
         self.planning_outcome = ""
-        self.store.add_message(self._message(ActorKind.HUMAN, content))
+        self.activity_subject = "planning"
+        asked = self._message(ActorKind.HUMAN, content)
+        self.store.add_message(asked)
         self._planning_cancel = asyncio.Event()
         self.planning_partial = ""
         self._planning_task = self._start(
-            self._plan(content, self._planning_cancel, confirmation), "Planning"
+            self._plan(asked, self._planning_cancel, confirmation), "Planning"
         )
         self._changed()
         return self._planning_task
@@ -387,9 +396,10 @@ class WorkspaceController:
         )
 
     async def _plan(
-        self, instruction: str, cancel: asyncio.Event, confirmation: Confirmation | None
+        self, asked: Message, cancel: asyncio.Event, confirmation: Confirmation | None
     ) -> RunResult:
         session, planner = self.planning_session, self.planner
+        instruction = asked.content
 
         def on_event(event: StreamEvent) -> None:
             if event.kind is StreamEventKind.TEXT:
@@ -431,15 +441,14 @@ class WorkspaceController:
                     ended = result.status.value.replace("_", " ")
                     self.planning_outcome = f"No reply: the planning run {ended}. {advice}"
                     self.planning_outcome = self.planning_outcome.strip()
-                self._notice(self.planning_outcome, "warning")
             return result
-        except ProviderError as error:
+        except (ProviderError, AuthorizationError, TransitionError) as error:
+            code = error.code.value if isinstance(error, ProviderError) else "refused"
+            self.store.record_refusal(session.id, asked.id, planner.provider, code)
             self.planning_outcome = (
-                UNCONFIRMED
-                if self.cleanup_blocked
-                else f"Not started: {REASONS.get(error.code.value, error)}"
+                UNCONFIRMED if self.cleanup_blocked else f"Not started: {REASONS.get(code, error)}"
             )
-            raise
+            return None  # The refusal's card explains it.
         finally:
             self.planning_partial = ""
 
@@ -525,6 +534,7 @@ class WorkspaceController:
         return next((m for m in reversed(missions) if m.status not in closed), missions[-1])
 
     def select_mission(self, mission_id: str) -> None:
+        self.activity_subject = "mission"
         if mission_id != self.preferences.mission_id:
             self.preferences.mission_id = mission_id
             self.save_preferences()
@@ -663,6 +673,7 @@ class WorkspaceController:
         if self.execution_busy:
             raise ValidationError("another run is in progress")
         self._require_allowed(mission_id, Action.RUN)
+        self.activity_subject = "mission"
         with self.store.transaction():
             session = self._execution_session(mission_id)
             transfers: list[str] = []

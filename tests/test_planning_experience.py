@@ -8,11 +8,11 @@ from typing import Any
 import pytest
 from cli_double import init, result
 from test_live_planning import Bench, bounded
-from textual.widgets import Button, Collapsible, Static
+from textual.widgets import Checkbox, Collapsible, Static
 
 from karusu.app import WorkspaceController
 from karusu.domain import RunStatus, ValidationError
-from karusu.ui.dialogs import GateDialog
+from karusu.ui.dialogs import ReviewDialog
 from karusu.ui.timeline import Composer, RequestCard, split_plan
 from karusu.ui.workspace_app import WorkspaceApp
 
@@ -73,9 +73,19 @@ class Screen:
 
     async def ask_live(self, text: str) -> None:
         await self.say(text)
-        await self.until(lambda: isinstance(self.app.screen, GateDialog))
-        self.app.screen.query_one("#confirm", Button).focus()
-        await self.press("enter")
+        await self.until(lambda: isinstance(self.app.screen, ReviewDialog))
+        await self.review_and_send()
+
+    async def review_and_send(self) -> None:
+        """By keyboard only: read to the end, mark it reviewed, then send."""
+        box = self.app.screen.query_one("#reviewed", Checkbox)
+        for _ in range(60):
+            await self.pilot.pause(0.12)
+            if not box.disabled:
+                break
+            await self.press("pagedown")
+        assert self.app.screen.focused.id == "cancel"
+        await self.press("tab", "space", "tab", "enter")
 
 
 def drive(
@@ -126,9 +136,9 @@ def test_two_enters_never_send_a_live_request(bench: Bench, size: tuple) -> None
     async def scenario(screen: Screen) -> None:
         await screen.live()
         await screen.say("Plan a parser")
-        assert isinstance(screen.app.screen, GateDialog)
+        assert isinstance(screen.app.screen, ReviewDialog)
         await screen.press("enter")  # Cancel is focused.
-        assert not isinstance(screen.app.screen, GateDialog)
+        assert not isinstance(screen.app.screen, ReviewDialog)
         assert bench.cli.runs == [] and screen.controller.messages() == ()
         assert screen.box.text == "Plan a parser"
 
@@ -149,8 +159,7 @@ def test_escape_closes_a_dialog_first_then_cancels_only_what_runs(
         await screen.press("escape")  # The dialog only.
         assert bench.cli.runs == [] and screen.box.text == "Plan a parser"
         await screen.press("enter")
-        screen.app.screen.query_one("#confirm", Button).focus()
-        await screen.press("enter")
+        await screen.review_and_send()
         await screen.until(lambda: bench.cli.runs)
         assert "Esc cancels" in screen.text("#planning-status")
         await screen.press("escape")
@@ -158,7 +167,8 @@ def test_escape_closes_a_dialog_first_then_cancels_only_what_runs(
         await screen.pilot.pause()
         assert screen.controller.store.list_runs()[-1].status is RunStatus.CANCELLED
         assert "Cancelled" in screen.card_text(screen.cards[-1])
-        assert "cleanup confirmed" in screen.card_text(screen.cards[-1])
+        assert "cleanup" not in screen.card_text(screen.cards[-1]).split("Provider")[0].lower()
+        assert "Cleanup   confirmed" in screen.card_text(screen.cards[-1])  # In Details.
 
     drive(bench, scenario, size)
     bench.cli.kill_leftovers()
@@ -179,6 +189,7 @@ def test_a_plan_is_a_compact_card_opened_from_the_keyboard(bench: Bench, size: t
             "Risks (1)",
             "Constraints (1)",
             "Acceptance criteria (1)",
+            "Details",
         ]
         assert all(section.collapsed for section in sections)
         assert "A small parser." in screen.card_text(card)
@@ -204,16 +215,20 @@ def test_the_activity_pane_shows_recorded_facts_only(bench: Bench) -> None:
         await screen.until(lambda: bench.cli.runs)
         shown = screen.text("#planning-facts", "execution")
         assert pane.border_title == "Activity · F5"
-        for stated in ("Running", "so far", "planning only · no tools", "Claude Code"):
+        for stated in ("Running", "Live planning, no tools", "checked at the end"):
             assert stated in shown
-        assert "Model     unknown" in shown and "checked when it ends" in shown
+        details = screen.text("#planning-details", "execution")
+        assert "Claude Code" in details and "Model     unknown" in details
         await screen.press("escape")
         await screen.until(lambda: not screen.controller.planning_busy)
         await screen.pilot.pause()
         shown = screen.text("#planning-facts", "execution")
-        for stated in ("Cancelled", "claude-sonnet-5-5", "confirmed in", "Usage     unknown"):
-            assert stated in shown
-        assert "Reason    cancelled" in shown
+        assert "Cancelled" in shown and "Cleanup confirmed" in shown
+        assert "Nothing was saved" not in shown  # The card alone explains the outcome.
+        details = screen.text("#planning-details", "execution")
+        for stated in ("claude-sonnet-5-5", "confirmed in", "Usage     unknown", "Record"):
+            assert stated in details
+        assert "Reason    cancelled" in details
 
     drive(bench, scenario)
     bench.cli.kill_leftovers()
@@ -245,9 +260,10 @@ def test_every_ending_is_restored_without_running_the_provider(bench: Bench) -> 
             "cancelled",
         ]
         texts = [screen.card_text(card) for card in screen.cards]
-        assert all("Claude Code" in text and "cleanup confirmed" in text for text in texts)
+        assert all("Claude Code" in text and "Cleanup   confirmed" in text for text in texts)
         assert "not a JSON object" in texts[1] and "Cancelled by you" in texts[2]
-        assert "Earlier" in screen.text("#planning-facts", "execution")
+        earlier = screen.app.panes["execution"].query_one("#planning-earlier-box", Collapsible)
+        assert earlier.title == "Earlier (2)"
 
     drive(bench, scenario, live=False)
     assert len(bench.cli.calls) == calls
@@ -282,12 +298,17 @@ def test_an_unconfirmed_cleanup_stays_visible_and_blocks_until_resolved(bench: B
         assert "Cleanup NOT confirmed" in screen.card_text(card)
         assert "Completed" not in screen.card_text(card)
         assert "blocked" in screen.text("#planning-status")
+        screen.box.focus()
+        await screen.pilot.pause()
+        active = screen.app.screen.active_bindings
+        footer = {k for k, a in active.items() if a.enabled and a.binding.show}
+        assert "ctrl+t" in footer and "ctrl+s" not in footer  # Only what applies.
         await screen.press("ctrl+t")  # Looks for processes; only that lifts the block.
         assert not screen.controller.cleanup_blocked
         assert screen.controller.store.list_runs()[-1].status is RunStatus.RUNNING
         await screen.press("ctrl+t")
         assert screen.controller.store.list_runs()[-1].status is RunStatus.INTERRUPTED
-        assert "cleanup unconfirmed" in screen.card_text(screen.cards[-1])
+        assert "Cleanup unconfirmed" in screen.card_text(screen.cards[-1])
 
     drive(bench, scenario, live=False)
 

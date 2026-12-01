@@ -725,7 +725,7 @@ def test_an_unfinished_reply_is_shown_and_abandoned(studio: Studio) -> None:
         controller.store.begin_run(controller.planning_session.id, "simulated", HUMAN)
 
     async def scenario(session: Session) -> None:
-        assert "never finished" in session.text("#planning-status", "planning")
+        assert "Unfinished request" in session.text("#planning-status", "planning")
         await session.type("hi")
         await session.press("ctrl+s")
         assert session.find("#message").text == "hi" and session.controller.messages() == ()

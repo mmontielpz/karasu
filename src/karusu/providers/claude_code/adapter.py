@@ -199,6 +199,35 @@ async def _end(tree: ProcessTree | None, marker: str, ledger: CleanupLedger) -> 
             ledger.proved(marker)
 
 
+def disclosure_summary() -> str:
+    """What must be in view before any send: destination, boundaries and restrictions."""
+    return (
+        "Your subscription and account. The program may retry; no usage or cost cap.\n"
+        f"Added: KARUSU's format rules, and {DISPLAY_NAME}'s own context, which KARUSU "
+        "does not fully see.\n"
+        "KARUSU attaches no repository, file, record or earlier message. No tools."
+    )
+
+
+def disclosure() -> str:
+    """The summary and the exact wording. Accurate for the planning path only."""
+    return f"{disclosure_summary()}\n\n{disclosure_details()}"
+
+
+def disclosure_details() -> str:
+    return (
+        f"Sent through {DISPLAY_NAME}'s own subscription sign-in, which identifies your "
+        "account:\n"
+        "1. your text, below;\n"
+        f'2. added by KARUSU: "{FORMAT_INSTRUCTION}"\n'
+        f"3. added by {DISPLAY_NAME} itself: its own instructions and context, such as details "
+        "of the environment it runs in. KARUSU does not see or control all of it.\n"
+        "Your repository is not mounted in the sandbox, and KARUSU attaches no file, record or "
+        "earlier message. Whatever you type or paste is sent.\n"
+        "Uses your subscription. The program may retry. No usage or cost cap is guaranteed."
+    )
+
+
 def configuration_digest() -> str:
     """Identifies the arguments and forced environment of this configuration."""
     value = json.dumps([build_arguments(), FORCED_ENVIRONMENT], sort_keys=True)
@@ -257,6 +286,21 @@ class ClaudeCodeProvider:
         self._probe_timeout = probe_timeout
         self._exit_grace = exit_grace
         self._graces = {"term_grace": term_grace, "kill_grace": kill_grace}
+        self._identity: dict[str, str] = {}  # As established by the latest readiness check.
+
+    def disclosure(self) -> str:
+        return disclosure()
+
+    def disclosure_parts(self) -> tuple[str, str]:
+        """The part always in view, and the exact wording behind it."""
+        return disclosure_summary(), disclosure_details()
+
+    def payload(self, instruction: str) -> str:
+        """Exactly what is written to the CLI for a request that carries only this text."""
+        return "\n\n".join([instruction, FORMAT_INSTRUCTION])
+
+    def identity(self) -> dict[str, str]:
+        return dict(self._identity)
 
     def sign_in_instruction(self) -> str:
         """The vendor's sign-in command, only for an executable that passes every check."""
@@ -269,8 +313,9 @@ class ClaudeCodeProvider:
 
     async def status(self) -> ProviderStatus:
         """Runs only `--version`, `--help` and `auth status`, without network."""
+        self._identity = {}
         try:
-            executable, _ = await self._admit()
+            executable, digest = await self._admit()
             version = await self._check_cli(executable)
             auth = await self._auth_state(executable)
         except StopUnconfirmed:
@@ -280,6 +325,13 @@ class ClaudeCodeProvider:
                 provider=PROVIDER_ID, availability=Availability.UNAVAILABLE, detail=str(error)
             )
         ready = auth is AuthState.AUTHENTICATED
+        if ready:
+            self._identity = {
+                "model": MODEL,
+                "cli_version": version,
+                "binary_sha256": digest,
+                "config_sha256": configuration_digest(),
+            }
         return ProviderStatus(
             provider=PROVIDER_ID,
             availability=Availability.AVAILABLE if ready else Availability.UNAVAILABLE,
@@ -310,9 +362,23 @@ class ClaudeCodeProvider:
         if Path(request.workspace_root).resolve() != self._repository:
             raise ProviderError(ErrorCode.UNAVAILABLE, "the request is for another repository")
         ledger = request.ledger
-        await self._check_cli(executable, ledger)  # Again: it may have changed since `status`.
+        # Again: it may have changed since `status`.
+        version = await self._check_cli(executable, ledger)
         if await self._auth_state(executable, ledger) is not AuthState.AUTHENTICATED:
             raise ProviderError(ErrorCode.UNAUTHENTICATED, "no subscription sign-in")
+        prompt = build_prompt(request)
+        if request.confirmed:
+            current = {
+                "model": MODEL,
+                "cli_version": version,
+                "binary_sha256": observed["binary_sha256"],
+                "config_sha256": observed["config_sha256"],
+                "payload_sha256": hashlib.sha256(prompt.encode()).hexdigest(),
+            }
+            if current != dict(request.confirmed):
+                raise ProviderError(
+                    ErrorCode.UNAVAILABLE, "this differs from what was confirmed; not sent"
+                )
         parser = StreamParser()
         # Only this run's own temporary directory is created and removed here.
         with tempfile.TemporaryDirectory(prefix=RUN_PREFIX) as base:
@@ -346,7 +412,7 @@ class ClaudeCodeProvider:
                         ErrorCode.UNAVAILABLE, "the CLI could not be started"
                     ) from error
                 tasks = [
-                    asyncio.create_task(_feed(tree.process.stdin, build_prompt(request).encode())),
+                    asyncio.create_task(_feed(tree.process.stdin, prompt.encode())),
                     asyncio.create_task(_discard(tree.process.stderr)),  # Never stored.
                 ]
                 loop = asyncio.get_running_loop()
@@ -390,6 +456,8 @@ class ClaudeCodeProvider:
                     check = check_plan(outcome.text)
                     if check.text is None:
                         observed["reason"] = check.reason
+                        if check.shape:
+                            observed["reply_shape"] = check.shape
                         outcome = replace(outcome, text="", error=ErrorCode.PROTOCOL_ERROR)
                     else:
                         observed["reply_shape"] = check.shape

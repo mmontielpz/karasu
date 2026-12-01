@@ -8,6 +8,7 @@ from karusu.app.location import LAYOUTS, PANES, Preferences, WorkspaceError
 from karusu.app.providers import ProviderReport
 from karusu.app.status import Action, Condition, MissionSituation
 from karusu.app.timeline import Entry
+from karusu.dispatch import exact_text
 from karusu.environment import EnvironmentReport, Fact
 from karusu.providers.simulated import Scenario
 from karusu.repository import (
@@ -38,5 +39,6 @@ __all__ = [
     "Scenario",
     "WorkspaceController",
     "WorkspaceError",
+    "exact_text",
     "read_text_file",
 ]

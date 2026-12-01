@@ -6,6 +6,7 @@ Nothing here runs unless `plan` or `execute` is called, and nothing is retried a
 
 import asyncio
 import hashlib
+import uuid
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime
@@ -73,6 +74,7 @@ OBSERVED_KEYS = (
     "reply_bytes",
     "reply_shape",
 )
+_UNKNOWN_WHEN_ABSENT = ("reply_shape", "output_units")  # Never guessed for a failed live run.
 
 
 OTHER_INSTANCE = "another KARUSU holds live planning on this machine; close it first"
@@ -92,26 +94,49 @@ def digest(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8", errors="replace")).hexdigest()
 
 
+def exact_text(text: str) -> str:
+    """The text as it will be shown and sent. Line endings and tabs are normalized before
+    anyone reads it; a character that cannot be shown is refused, never dropped."""
+    text = text.replace("\r\n", "\n").replace("\r", "\n").replace("\t", "    ").strip()
+    for position, char in enumerate(text, 1):
+        if char != "\n" and not char.isprintable():
+            raise ValidationError(
+                f"character {position} (U+{ord(char):04X}) cannot be shown, so it cannot be sent"
+            )
+    return text
+
+
+# Identity fields a confirmation binds, and the names they are recorded under at the start.
+_BOUND = {
+    "model": "bound_model",
+    "cli_version": "admitted_cli",
+    "binary_sha256": "binary_sha256",
+    "config_sha256": "config_sha256",
+}
+
+
 @dataclass(frozen=True, kw_only=True)
 class Confirmation:
-    """A person's decision to send exactly one request, with what they were told."""
+    """A person's decision to send exactly one request: these bytes, under this disclosure,
+    to this provider identity. It can start one run, once."""
 
-    request_sha256: str
+    provider: str
+    payload_sha256: str  # Of everything KARUSU writes to the provider.
     disclosure_sha256: str
+    identity: tuple[tuple[str, str], ...]
+    confirmation_id: str = field(default_factory=lambda: uuid.uuid4().hex)
     confirmed_at: datetime = field(default_factory=utc_now)
     mode: str = "per_request"
 
-    @classmethod
-    def of(cls, request: str, disclosure: str) -> "Confirmation":
-        return cls(request_sha256=digest(request), disclosure_sha256=digest(disclosure))
-
     def record(self) -> dict[str, str]:
+        known = dict(self.identity)
         return {
             "confirmation": self.mode,
             "confirmed_at": self.confirmed_at.isoformat(),
+            "confirmation_id": self.confirmation_id,
             "disclosure_sha256": self.disclosure_sha256,
-            "request_sha256": self.request_sha256,
-        }
+            "payload_sha256": self.payload_sha256,
+        } | {name: known.get(key, "unknown") for key, name in _BOUND.items()}
 
 
 class StreamEventKind(StrEnum):
@@ -205,26 +230,48 @@ class Dispatcher:
         return self._store.cleanup_blocks(self._live, driving=frozenset(self._driving))
 
     def verify_absence(self) -> Verification:
-        """Lift blocks only where absence is established now: the machine has since restarted,
-        or a look finds no process of any KARUSU sandbox. Nothing is killed here. A process
-        that is found, or a look that fails, leaves the block in place."""
+        """Lift blocks only where a look now finds no process of any KARUSU sandbox and the
+        current boot can be identified. A restart alone proves nothing. Nothing is killed
+        here. A process that is found, or a look that fails, leaves the block in place."""
         blocks, boot = self.blocks(), boot_id()
-        rest = []
+        if not blocks:
+            return Verification()
+        try:
+            found = self._scan()
+        except OSError:
+            return Verification(remaining=len(blocks), unknown=True)
+        if found or not boot:
+            return Verification(
+                remaining=len(blocks), found=tuple(sorted(found)), unknown=not found
+            )
         for block in blocks:
-            if boot and block.boot_id and block.boot_id != boot:
-                self._store.record_absence(block, method="reboot", boot_id=boot)
-            else:
-                rest.append(block)
-        if rest:
-            try:
-                found = self._scan()
-            except OSError:
-                return Verification(remaining=len(rest), unknown=True)
-            if found:
-                return Verification(remaining=len(rest), found=tuple(sorted(found)))
-            for block in rest:
-                self._store.record_absence(block, method="scan", boot_id=boot)
+            restarted = block.boot_id and block.boot_id != boot
+            method = "scan_after_restart" if restarted else "scan"
+            self._store.record_absence(block, method=method, boot_id=boot)
         return Verification(lifted=len(blocks))
+
+    def confirmation(self, provider_id: str, instruction: str) -> Confirmation:
+        """What a person confirms now, derived from the provider and not from the caller.
+        Its identity is the one established by the latest readiness check."""
+        provider = self._providers[provider_id]
+        return Confirmation(
+            provider=provider_id,
+            payload_sha256=digest(provider.payload(exact_text(instruction))),
+            disclosure_sha256=digest(provider.disclosure()),
+            identity=tuple(sorted(provider.identity().items())),
+        )
+
+    def confirms(self, given: Confirmation | None, provider_id: str, instruction: str) -> bool:
+        """Whether an unused confirmation covers exactly this text and disclosure."""
+        if given is None or exact_text(instruction) != instruction:
+            return False
+        expected = self.confirmation(provider_id, instruction)
+        return (
+            given.provider == provider_id
+            and given.payload_sha256 == expected.payload_sha256
+            and given.disclosure_sha256 == expected.disclosure_sha256
+            and not self._store.confirmation_used(given.confirmation_id)
+        )
 
     def abandon(self, run_id: str, actor: Actor) -> None:
         """Abandonment ends a record. It is never evidence that processes are gone."""
@@ -311,7 +358,9 @@ class Dispatcher:
         live = getattr(provider, "requires_confirmation", False)
         if kind is SessionKind.PLANNING and live:
             self._require_unblocked()
-            if confirmation is None or confirmation.request_sha256 != digest(instruction or ""):
+            if transfer_ids or continue_session:
+                raise AuthorizationError("a live request carries only the confirmed text")
+            if not self.confirms(confirmation, provider_id, instruction or ""):
                 raise AuthorizationError("this request has not been confirmed by a person")
             authorized = confirmation.record()
         if live and not self._exclusion.acquire():
@@ -321,6 +370,10 @@ class Dispatcher:
             if live:
                 self._require_unblocked()  # A readiness check may itself have failed.
                 self._require_no_sandbox()
+                if authorized and confirmation.identity != tuple(
+                    sorted(provider.identity().items())
+                ):
+                    raise AuthorizationError("the provider changed since this was confirmed")
             self._require_usable(status, kind, continue_session)
             if cancel is not None and cancel.is_set():
                 raise TransitionError("run was cancelled before it started")
@@ -361,6 +414,12 @@ class Dispatcher:
                     context=entries,
                     briefs=briefs,
                     continue_from=continue_from,
+                    confirmed=(
+                        dict(confirmation.identity)
+                        | {"payload_sha256": confirmation.payload_sha256}
+                        if authorized
+                        else {}
+                    ),
                 )
                 run = self._store.begin_run(
                     session_id,
@@ -637,6 +696,11 @@ class Dispatcher:
             for key, value in observed.items()
             if key in OBSERVED_KEYS
         }
+        if status is not RunStatus.COMPLETED and getattr(provider, "requires_confirmation", False):
+            if outcome and outcome.usage and outcome.usage.output_tokens is not None:
+                facts["output_units"] = outcome.usage.output_tokens
+            for key in _UNKNOWN_WHEN_ABSENT:
+                facts.setdefault(key, "unknown")
         facts["duration_ms"] = int((now - started) * 1000)
         facts["cleanup_ms"] = cleanup_ms
         facts["cleanup"] = "confirmed" if confirmed else "unconfirmed"

@@ -22,7 +22,7 @@ from karusu.providers.claude_code import relay as relay_module
 from karusu.providers.claude_code import sandbox
 from karusu.providers.planning import FORMAT_INSTRUCTION
 from karusu.providers.process import ProcessTree
-from karusu.ui.dialogs import GateDialog
+from karusu.ui.dialogs import ReviewDialog
 from karusu.ui.timeline import RequestCard
 from karusu.ui.workspace_app import WorkspaceApp
 
@@ -457,14 +457,14 @@ def test_the_pane_confirms_each_live_request_and_shows_the_saved_plan(bench: Ben
                 await controller._checking
                 await pilot.pause()
                 status = str(pane.query_one("#planning-status", Static).render())
-                assert "LIVE Claude Code · ready" in status
+                assert "Claude Code ready" in status
                 assert "LIVE PLANNING" in str(app.screen_stack[0].query_one("#header").render())
                 box = pane.query_one("#message", TextArea)
                 box.text = "Plan a parser"
                 pane.action_send()
                 await pilot.pause()
-                assert isinstance(app.screen, GateDialog) and bench.cli.runs == []
-                shown = app.screen.text
+                assert isinstance(app.screen, ReviewDialog) and bench.cli.runs == []
+                shown = "\n".join([app.screen.summary, app.screen.text, app.screen.details])
                 for stated in (
                     "Plan a parser",
                     FORMAT_INSTRUCTION,
@@ -481,19 +481,22 @@ def test_the_pane_confirms_each_live_request_and_shows_the_saved_plan(bench: Ben
                 assert bench.cli.runs == [] and controller.messages() == ()
                 pane.action_send()
                 await pilot.pause()
-                await pilot.click("#confirm")
-                await pilot.pause()
+                from test_planning_experience import Screen  # It imports this module.
+
+                await Screen(app, pilot, controller).review_and_send()
                 await controller._planning_task
                 await pilot.pause()
                 assert len(bench.cli.runs) == 1
                 # Exactly what the confirmation says KARUSU sends, and nothing more of its own.
                 assert bench.cli.runs[0]["stdin"] == f"Plan a parser\n\n{FORMAT_INSTRUCTION}"
                 status = str(pane.query_one("#planning-status", Static).render())
-                assert "Plan received and saved." in status
+                assert controller.planning_outcome == "Plan received and saved."
+                assert "saved" not in status  # The card alone reports the outcome.
                 (card,) = pane.query(RequestCard)
                 head = str(card.query_one(".card-head", Static).render())
                 assert "Claude Code · Completed" in head
-                assert [c.title for c in card.query(Collapsible)] == ["Steps (1)", "Risks (1)"]
+                titles = [c.title for c in card.query(Collapsible)]
+                assert titles == ["Steps (1)", "Risks (1)", "Details"]
         finally:
             await controller.shutdown()
 
