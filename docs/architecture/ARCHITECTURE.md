@@ -52,7 +52,7 @@ CLI ──> UI ──> App ──> Dispatch ──> Storage ──> Domain
 
 ## Outside the package
 
-`website/` is an undeployed Astro/Starlight preview with its own dependencies; the Python
+`website/` is an Astro/Starlight site with its own dependencies; the Python
 package neither imports nor ships it. `.github/` holds CI and the secret screen.
 
 ## Invariants

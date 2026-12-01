@@ -4,9 +4,11 @@
 
 ## Baseline
 
-`mmontielpz/karusu`, `main` at `1263db3caecd1e5fca84afb813d1c0fee5928298`. Foundation
-accepted at `da57e81` and **CLOSED** (PR #4, including ADR-009 acceptance). Rules:
-[AGENTS.md](../../AGENTS.md).
+Public <https://github.com/mmontielpz/karusu>. Start from the current protected `main`; read at the time of writing:
+`0654996c46957ab3d6e4611b2d271a05cf7def92`, the revision of [pre-release `v0.1.0.dev0`](https://github.com/mmontielpz/karusu/releases/tag/v0.1.0.dev0). A reconciliation of documents
+may follow it, so take the baseline when the mission starts. Foundation and the experimental
+launch are **CLOSED**. Rules: [AGENTS.md](../../AGENTS.md). Public repository: keep private
+information out of commits, pull requests and logs.
 
 ## Existing adapter architecture
 
@@ -57,5 +59,6 @@ cache-write, output and reasoning token counts.
 
 ## Carried forward
 
-- [Publication blockers](../engineering/OSS_READINESS.md) (B-51, B-63) remain.
-- AGY stays **PARTIAL**. PR #1 and branches are preserved.
+- [Remaining risks](../engineering/OSS_READINESS.md#remaining-risks), B-63; the repository
+  audit remains **PARTIAL**, with no legal or independent review.
+- AGY stays **PARTIAL**.

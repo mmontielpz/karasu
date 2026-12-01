@@ -8,6 +8,7 @@ experimental and installed from source; there is no PyPI package.
 
 ```sh
 git clone https://github.com/mmontielpz/karusu.git && cd karusu
+# or the released revision: add --branch v0.1.0.dev0 to git clone
 uv sync --locked
 uv run karusu
 ```

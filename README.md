@@ -29,6 +29,8 @@ verified mission attempt ([ADR-008](docs/architecture/ADR-008-GOVERNED-ATTEMPT.m
 run from the workspace. More: [product vision](docs/product/PRODUCT_VISION.md),
 [release notes](docs/releases/v0.1.0.dev0.md).
 
+[Website](https://mmontielpz.github.io/karusu/) · [Pre-release `v0.1.0.dev0`](https://github.com/mmontielpz/karusu/releases/tag/v0.1.0.dev0)
+
 ## Requirements
 
 - [uv](https://docs.astral.sh/uv/)
@@ -107,9 +109,9 @@ uv run ruff format --check .
 | [Roadmap](docs/ROADMAP.md) | What happens next |
 | [AGENTS.md](AGENTS.md) | Rules for contributors and coding agents |
 | [Readiness](docs/engineering/OSS_READINESS.md) | Open-source readiness and remaining risks |
-| [Publication](docs/engineering/PUBLICATION.md), [clearance](docs/engineering/CLEARANCE.md) | Release steps and owner decisions |
+| [Publication record](docs/engineering/PUBLICATION.md), [clearance](docs/engineering/CLEARANCE.md) | The experimental release and owner decisions |
 | [Contributing](CONTRIBUTING.md), [security](SECURITY.md) | Set-up, rules and security limits |
-| [Website preview](website/README.md) | Undeployed Astro/Starlight preview |
+| [Website](https://mmontielpz.github.io/karusu/) | Public site; [sources and checks](website/README.md) |
 
 ## Contributing, security and license
 

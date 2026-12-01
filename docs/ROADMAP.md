@@ -25,6 +25,7 @@ authorized scope. Direction, capability generations (G0–G7) and autonomy level
 | KARUSU-010 | Tool-free live planning in the workspace with single-use confirmation and proven cleanup; merged as `dc268ab` from accepted `05527e0` (PR #2) | Accepted 2026-12-01, within the scope below |
 | KARUSU-PRODUCT-REQUIREMENTS-001 | Conversation-first requirements DX-21 to DX-30 (`cdd6c85`, merged `1eeb784`) | Accepted 2026-12-01 |
 | KARUSU-PROFESSIONAL-FOUNDATION-001 | Governance, engineering quality, readiness material, website preview and [ADR-009](architecture/ADR-009-PROVIDER-AGNOSTIC-RESOURCE-MANAGEMENT.md); accepted `da57e81`, merged `1263db3` | Accepted and closed 2026-12-01 |
+| KARUSU-EXPERIMENTAL-OSS-LAUNCH-001 | [Public repository](https://github.com/mmontielpz/karusu), [website](https://mmontielpz.github.io/karusu/) and [pre-release](https://github.com/mmontielpz/karusu/releases/tag/v0.1.0.dev0) `v0.1.0.dev0` at `0654996` ([record](engineering/PUBLICATION.md)) | Closed 2026-12-01 within its demonstrated scope; audit PARTIAL; no milestone met |
 
 The slice 1 review was made by a separate session of the same model, not by an independent
 human; an earlier review by another agent ended incomplete. Its acceptance covers no live
@@ -51,7 +52,7 @@ KARUSU-010 evidence, and its limits:
 | Mission | Scope | Status |
 | --- | --- | --- |
 | AI-SDLC-LITE-MULTIPROVIDER-QUALIFICATION-001 | Codex CLI and AGY as external engineering providers ([results](handoff/ENGINEERING-PROVIDERS.md)) | Overall **PARTIAL**: Codex PASS within scope; AGY PARTIAL pending paid-credit control. Checkpoint `7689c0b` accepted 2026-12-01 as evidence and roadmap record, not as mission PASS |
-| KARUSU-EXPERIMENTAL-OSS-LAUNCH-001 | License, brand terms, community files, disclosure clean-up, CI for contributions and a deployable website, ahead of publication | Gate 1 approved 2026-12-01; Gate 2 pending. Publication needs further authorization |
+| KARUSU-POST-LAUNCH-RECONCILIATION-001 | Reconcile documents with the public launch; documentation only | Gate 1 approved 2026-12-01; Gate 2 pending |
 
 ## Adoption milestones
 
@@ -116,12 +117,12 @@ production certification.
 
 ### Experimental open-source launch
 
-**Before the Operational MVP**, by owner decision of 2026-12-01 UTC: publish this repository
-with its history as an **Experimental / Pre-alpha** pre-release (`0.1.0.dev0`), under
-Apache-2.0 with separate [brand terms](../BRANDING.md). It claims no production readiness and
-no demonstrated autonomy. It meets no milestone. State:
-[readiness](engineering/OSS_READINESS.md); steps:
-[publication](engineering/PUBLICATION.md). Each publication step needs authorization.
+**CLOSED 2026-12-01**, before the Operational MVP: this repository was published with its
+history as an **Experimental / Pre-alpha** pre-release (`0.1.0.dev0`), under Apache-2.0 with
+separate [brand terms](../BRANDING.md). It claims no production readiness and no demonstrated
+autonomy, and meets no milestone. [Repository](https://github.com/mmontielpz/karusu), [website](https://mmontielpz.github.io/karusu/),
+[pre-release](https://github.com/mmontielpz/karusu/releases/tag/v0.1.0.dev0); [readiness and remaining risks](engineering/OSS_READINESS.md),
+[publication record](engineering/PUBLICATION.md). Further releases need authorization.
 
 ### Milestone D: Professional Open Source Publication
 
@@ -221,7 +222,7 @@ Milestone definitions are unchanged; each stage still needs its own authorizatio
 | 1 | Reliable native planning and simpler interface | KARUSU-010-R4 |
 | 2 | Focused separate-context review | before live use |
 | 3 | Live qualification and Gate 2 | KARUSU-010 |
-| 3a | Experimental open-source launch | B-64 |
+| 3a | Experimental open-source launch (closed 2026-12-01) | B-64 |
 | 3b | Codex runtime adapter (continuity step C) | G3; B-34 |
 | 4 | Governed execution and recovery; basic resource management | KARUSU-011, 010 remainder; DX-29, DX-30, B-54, B-62 |
 | 5 | Operational MVP | Milestone A |
@@ -399,8 +400,8 @@ residual risk: KARUSU claims no protection against a malicious process of the sa
 | B-60 | P | L | AI-SDLC Lite dev2 with external engineering providers: one disposable-repository run each, Codex PASS, AGY PARTIAL (paid-credit control unverified). Open: KARUSU itself, interactive use, reverse handoff ([results](handoff/ENGINEERING-PROVIDERS.md)) | owner; qualification 2026-12-01 |
 | B-61 | P | L | Portable mission state, repository-first handoff and provider switching and authorized fallback without losing context. Builds on ADR-002 records, B-33, B-46 and [handoffs](handoff/) or pull requests; mission records are local today | owner 2026-12-01 |
 | B-62 | P | L | Provider usage and quota telemetry through supported native interfaces: session and weekly quota, reset times, usage credits, spending preferences. Availability per provider UNKNOWN | owner 2026-12-01 |
-| B-63 | P | T | Python dependency vulnerability audit in CI; enable GitHub private reporting at publication (contact is published) | [readiness](engineering/OSS_READINESS.md) |
-| B-64 | P | L | Experimental / Pre-alpha open-source launch before the Operational MVP | owner 2026-12-01 |
+| B-63 | P | T | Python dependency vulnerability audit in CI (private vulnerability reporting enabled at publication) | [readiness](engineering/OSS_READINESS.md) |
+| B-64 | D | A | Experimental / Pre-alpha open-source launch: done 2026-12-01 | [publication record](engineering/PUBLICATION.md) |
 
 ### Developer Experience backlog
 
@@ -472,12 +473,11 @@ alignment mission; F-15 (provenance baseline behind) appears addressed by KARUSU
 | --- | --- |
 | License | Decided 2026-12-01: Apache-2.0 for code and documentation; [brand terms](../BRANDING.md) separate |
 | Artwork | Owner attestation [recorded](engineering/CLEARANCE.md), not independently verified; no trademark clearance; vector originals outstanding |
-| Publication | Authorization of each [publication step](engineering/PUBLICATION.md); stable release stays [Milestone D](#milestone-d-professional-open-source-publication) |
-| GitHub governance | CI and pull requests in use; `main` protection becomes available at publication |
+| Publication | Experimental launch done; any further release needs authorization; stable release stays [Milestone D](#milestone-d-professional-open-source-publication) |
+| GitHub governance | `main` protected since publication; further settings need authorization |
 | Reuse | Each extraction needs authorization |
 | AGY | Paid-usage control unverified; whether to finish its qualification |
 | Acceptance | KARUSU-008 remains pending |
-| Superseded draft | Whether to close PR #1 |
 
 Open designs remain for enforcing `allowed_paths` (B-07, B-12), authenticating a human actor
 (B-14) and Windows support (B-36).

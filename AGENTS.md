@@ -73,8 +73,11 @@ report briefly, linking evidence instead of copying it.
 ## GitHub Flow, checkpoints and preservation
 
 - `main` changes only through a pull request whose exact head SHA the owner accepted; merge
-  with a head-match guard. Server-side protection is not available today: this rule and the
-  local guard (`git config core.hooksPath .githooks`) are not branch protection.
+  with a head-match guard and a merge commit. Branch protection requires a pull request and
+  passing checks; it cannot require the owner's acceptance, so this rule still binds. A local
+  guard is available: `git config core.hooksPath .githooks`.
+- The repository is **public**: everything pushed or written on GitHub is published. Screen it
+  for secrets and private information first.
 - Work on `work/<mission>` branches; open the pull request as a draft.
 - Zero local-only work at checkpoints: commit and push every checkpoint, whether PASS,
   PARTIAL, BLOCKED or rejected, after each verified step and before any interruption. End the
