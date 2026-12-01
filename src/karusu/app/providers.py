@@ -20,6 +20,14 @@ class Planner:
     disclosure: str = ""  # What leaves this machine with a request, shown before sending.
 
 
+_LABELS = {SIMULATED_PROVIDER_ID: "Simulated planner", claude_code.PROVIDER_ID: "Claude Code"}
+
+
+def provider_label(provider: str) -> str:
+    """The one name a provider is shown by, whether or not it is offered now."""
+    return _LABELS.get(provider, provider)
+
+
 SIMULATED_PLANNER = Planner(SIMULATED_PROVIDER_ID, "Simulated planner", False, 600.0)
 
 

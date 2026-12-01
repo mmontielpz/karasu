@@ -1,46 +1,82 @@
 """The structured planning reply every live planner must produce, checked before use.
 
-A reply is accepted only as one JSON object with non-empty `steps` and `risks` (arrays of
-text) and an optional `summary`. Anything else is rejected as a whole: nothing is repaired.
+A reply is accepted only as one JSON object within fixed bounds: `steps` and `risks`, and
+optionally `summary`, `constraints` and `acceptance_criteria`, every text one line. Anything
+else is rejected as a whole, never cut or repaired, and only the reason and sizes are kept.
 """
 
 import json
 import re
+from dataclasses import dataclass
 
-MAX_ITEMS = 40
-MAX_ITEM_CHARS = 2_000
+MAX_SUMMARY_CHARS = 400
+MAX_ITEM_CHARS = 240
+# Key, title, fewest and most items. The order is the order shown.
+SECTIONS = (
+    ("steps", "Steps", 1, 10),
+    ("risks", "Risks", 1, 5),
+    ("constraints", "Constraints", 0, 5),
+    ("acceptance_criteria", "Acceptance criteria", 0, 5),
+)
 
 FORMAT_INSTRUCTION = (
     "Reply with only one JSON object and no other text. Keys: "
-    '"summary" (string), "steps" (non-empty array of strings) and '
-    '"risks" (non-empty array of strings). You have no tools and cannot read files.'
+    '"steps" (1 to 10 strings) and "risks" (1 to 5 strings); optionally "summary" '
+    '(a string of at most 400 characters), "constraints" and "acceptance_criteria" '
+    "(at most 5 strings each). Every string is a single line, list items of at most 240 "
+    "characters. If the task is large, plan at a higher level. "
+    "You have no tools and cannot read files."
 )
 
 
-def _text(value: object) -> bool:
-    return isinstance(value, str) and 0 < len(value.strip()) <= MAX_ITEM_CHARS
+@dataclass(frozen=True)
+class PlanCheck:
+    text: str | None  # The validated plan as plain text, or None if rejected.
+    reason: str = ""  # Why it was rejected, from a closed list. Never the content.
+    shape: str = ""  # Item counts of an accepted plan.
 
 
-def render_plan(reply: str) -> str | None:
-    """The validated plan as plain text, or None if the reply is not a valid plan."""
+def _problem(value: object, limit: int) -> str:
+    if not isinstance(value, str):
+        return "wrong_type"
+    if not value.strip():
+        return "empty"
+    if len(value.strip().splitlines()) > 1:
+        return "multiline_item"
+    return "item_too_long" if len(value.strip()) > limit else ""
+
+
+def check_plan(reply: str) -> PlanCheck:
     body = re.sub(r"\A\s*```(?:json)?\s*|\s*```\s*\Z", "", reply)
     try:
         data = json.loads(body)
     except (ValueError, RecursionError):
-        return None
+        return PlanCheck(None, "not_json")
     if not isinstance(data, dict):
-        return None
+        return PlanCheck(None, "not_object")
     summary = data.get("summary")
-    if summary is not None and not _text(summary):
-        return None
-    for key in ("steps", "risks"):
-        items = data.get(key)
-        if not isinstance(items, list) or not 0 < len(items) <= MAX_ITEMS:
-            return None
-        if not all(_text(item) for item in items):
-            return None
-    lines = [summary.strip(), ""] if summary else []
-    lines.append("Steps")
-    lines += [f"  {number}. {step.strip()}" for number, step in enumerate(data["steps"], 1)]
-    lines += ["", "Risks", *(f"  - {risk.strip()}" for risk in data["risks"])]
-    return "\n".join(lines)
+    if summary is not None and (reason := _problem(summary, MAX_SUMMARY_CHARS)):
+        return PlanCheck(None, reason)
+    lines = [summary.strip()] if summary else []
+    counts = []
+    for key, title, fewest, most in SECTIONS:
+        if key not in data and fewest:
+            return PlanCheck(None, "missing_key")
+        items = data.get(key, [])
+        if not isinstance(items, list):
+            return PlanCheck(None, "wrong_type")
+        if len(items) < fewest:
+            return PlanCheck(None, "empty")
+        if len(items) > most:
+            return PlanCheck(None, "too_many_items")
+        for item in items:
+            if reason := _problem(item, MAX_ITEM_CHARS):
+                return PlanCheck(None, reason)
+        if items:
+            lines += ["", title] if lines else [title]
+            if key == "steps":
+                lines += [f"  {n}. {item.strip()}" for n, item in enumerate(items, 1)]
+            else:
+                lines += [f"  - {item.strip()}" for item in items]
+        counts.append(f"{key}={len(items)}")
+    return PlanCheck("\n".join(lines), shape=" ".join(counts))

@@ -1,6 +1,8 @@
 """Persistence of provider runs: attempt limits, single flight and session continuation."""
 
+import json
 import sqlite3
+from collections.abc import Mapping
 
 from karusu.domain import (
     MAX_RUNS_PER_REVISION,
@@ -34,6 +36,7 @@ class RunRecords:
         *,
         context_bytes: int = 0,
         continuation: bool = False,
+        annotations: Mapping[str, str | int] | None = None,
     ) -> ProviderRun:
         """Check authority and record a run before any provider is invoked.
 
@@ -86,6 +89,7 @@ class RunRecords:
                 started_at=run.started_at.isoformat(),
             )
             attributes: dict[str, str | int] = {
+                **(annotations or {}),
                 "run_id": run.id,
                 "provider": provider,
                 "actor_kind": actor.kind.value,
@@ -110,6 +114,7 @@ class RunRecords:
         external_session_id: str | None = None,
         usage: Usage | None = None,
         actor: Actor | None = None,
+        facts: Mapping[str, str | int] | None = None,
     ) -> ProviderRun:
         with self.transaction():
             run = self.get_run(run_id).finish(
@@ -135,7 +140,11 @@ class RunRecords:
                     run.id,
                 ),
             )
-            attributes: dict[str, str | int] = {"run_id": run.id, "status": run.status.value}
+            attributes: dict[str, str | int] = {
+                **(facts or {}),
+                "run_id": run.id,
+                "status": run.status.value,
+            }
             if run.error is not None:
                 attributes["error"] = run.error.value
             if actor is not None:
@@ -151,6 +160,43 @@ class RunRecords:
         if actor.kind is not ActorKind.HUMAN:
             raise AuthorizationError("only a human can abandon a run")
         return self.finish_run(run_id, RunStatus.INTERRUPTED, actor=actor)
+
+    def record_unconfirmed_cleanup(self, run_id: str, facts: Mapping[str, str | int]) -> None:
+        """An explicit cleanup failure. The run stays unfinished until a human abandons it."""
+        with self.transaction():
+            run = self.get_run(run_id)
+            self._append_event(
+                ExecutionEvent(
+                    workspace_id=self.workspace.id,
+                    kind=EventKind.ERROR,
+                    summary="Provider cleanup unconfirmed",
+                    session_id=run.session_id,
+                    mission_id=run.mission_id,
+                    attributes={**facts, "run_id": run.id, "cleanup": "unconfirmed"},
+                )
+            )
+
+    def run_facts(self) -> dict[str, dict[str, str | int]]:
+        """Everything recorded about each run, merged from its events in order."""
+        rows = self._db.execute(
+            "SELECT attributes FROM events WHERE kind IN (?, ?, ?) ORDER BY sequence",
+            (EventKind.RUN_STARTED.value, EventKind.RUN_FINISHED.value, EventKind.ERROR.value),
+        ).fetchall()
+        found: dict[str, dict[str, str | int]] = {}
+        for row in rows:
+            attributes = json.loads(row["attributes"])
+            if "run_id" in attributes:
+                found.setdefault(attributes["run_id"], {}).update(attributes)
+        return found
+
+    def unconfirmed_cleanups(self) -> tuple[str, ...]:
+        """Unfinished runs whose processes were not confirmed gone."""
+        facts = self.run_facts()
+        return tuple(
+            run.id
+            for run in self.list_runs()
+            if run.finished_at is None and facts.get(run.id, {}).get("cleanup") == "unconfirmed"
+        )
 
     def get_run(self, run_id: str) -> ProviderRun:
         return self._run(self._one("SELECT * FROM runs WHERE id = ?", run_id))

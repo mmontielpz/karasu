@@ -29,15 +29,15 @@ from cli_double import (
 )
 from conftest import AGENT, HUMAN, authorized_mission, planning_session
 
-from karusu.dispatch import Dispatcher, RunResult, StreamEvent, StreamEventKind
+from karusu.dispatch import Confirmation, Dispatcher, RunResult, StreamEvent, StreamEventKind
 from karusu.domain import (
     AgentSession,
+    AuthorizationError,
     ErrorCode,
     EventKind,
     Permission,
     RunStatus,
     SessionKind,
-    TransitionError,
     Usage,
 )
 from karusu.providers import (
@@ -140,7 +140,9 @@ def plan(
     **options: Any,
 ) -> RunResult:
     session = session or planning_session(store)
-    runner = Dispatcher(store, [adapter], poll_seconds=0.01)
+    limit = options.pop("cleanup_limit", 3.0)
+    runner = Dispatcher(store, [adapter], poll_seconds=0.01, cleanup_limit_seconds=limit)
+    options.setdefault("confirmation", Confirmation.of(instruction, "shown"))
     return bounded(runner.plan(session.id, "claude-code", instruction, actor=HUMAN, **options))
 
 
@@ -581,33 +583,175 @@ def test_successful_stream_yields_only_a_validated_plan(
     )
 
 
+def plan_reply(**changes: object) -> str:
+    return json.dumps({"steps": ["s"], "risks": ["r"]} | changes)
+
+
 @pytest.mark.parametrize(
-    "reply",
+    ("reply", "reason"),
     [
-        "Here is a plan.",
-        "[]",
-        '{"steps": [], "risks": ["r"]}',
-        '{"steps": ["s"]}',
-        '{"steps": "s", "risks": ["r"]}',
-        '{"steps": [1], "risks": ["r"]}',
-        '{"steps": [" "], "risks": ["r"]}',
-        '{"steps": ["s"], "risks": ["r"], "summary": 3}',
-        f"Sure! {PLAN}",
-        f"{PLAN} trailing",
+        ("Here is a plan.", "not_json"),
+        (f"Sure! {PLAN}", "not_json"),
+        (f"{PLAN} trailing", "not_json"),
+        ("[]", "not_object"),
+        ('{"steps": ["s"]}', "missing_key"),
+        ('{"risks": ["r"]}', "missing_key"),
+        (plan_reply(steps=[]), "empty"),
+        (plan_reply(steps=[" "]), "empty"),
+        (plan_reply(steps="s"), "wrong_type"),
+        (plan_reply(steps=[1]), "wrong_type"),
+        (plan_reply(summary=3), "wrong_type"),
+        (plan_reply(constraints="c"), "wrong_type"),
+        (plan_reply(steps=["s"] * 11), "too_many_items"),
+        (plan_reply(risks=["r"] * 6), "too_many_items"),
+        (plan_reply(constraints=["c"] * 6), "too_many_items"),
+        (plan_reply(acceptance_criteria=["a"] * 6), "too_many_items"),
+        (plan_reply(steps=["x" * 241]), "item_too_long"),
+        (plan_reply(summary="x" * 401), "item_too_long"),
+        (plan_reply(steps=["one\nRisks"]), "multiline_item"),
     ],
 )
-def test_a_reply_that_is_not_a_valid_plan_is_rejected(
-    store: WorkspaceStore, cli: CliDouble, reply: str
+def test_a_reply_outside_the_bounds_is_rejected_with_its_reason(
+    store: WorkspaceStore, cli: CliDouble, reply: str, reason: str
 ) -> None:
     cli.configure(stream=(init(), result(result=reply)))
     outcome = plan(store, provider(cli))
     assert (outcome.status, outcome.error) == (RunStatus.FAILED, ErrorCode.PROTOCOL_ERROR)
     assert outcome.text == ""
+    facts = store.run_facts()[outcome.run.id]
+    assert (facts["reason"], facts["cleanup"]) == (reason, "confirmed")
+    assert facts["reply_bytes"] == len(reply.encode())
 
 
-def test_a_fenced_plan_is_accepted(store: WorkspaceStore, cli: CliDouble) -> None:
-    cli.configure(stream=(init(), result(result=f"```json\n{PLAN}\n```")))
-    assert plan(store, provider(cli)).text == RENDERED
+def test_a_plan_at_every_bound_is_accepted(store: WorkspaceStore, cli: CliDouble) -> None:
+    reply = plan_reply(
+        summary="x" * 400,
+        steps=["s" * 240] * 10,
+        risks=["r"] * 5,
+        constraints=["c"] * 5,
+        acceptance_criteria=["a"] * 5,
+    )
+    cli.configure(stream=(init(), result(result=reply)))
+    outcome = plan(store, provider(cli))
+    assert outcome.status is RunStatus.COMPLETED
+    assert "\nConstraints\n" in outcome.text and "\nAcceptance criteria\n" in outcome.text
+    shape = store.run_facts()[outcome.run.id]["reply_shape"]
+    assert shape == "steps=10 risks=5 constraints=5 acceptance_criteria=5"
+
+
+def synthetic(value: str) -> dict:
+    """The continuation shape seen offline in KARUSU-009-R3: a turn the CLI adds itself."""
+    return {
+        "type": "user",
+        "isSynthetic": True,
+        "parent_tool_use_id": None,
+        "message": {"content": [{"type": "text", "text": value}]},
+    }
+
+
+@pytest.mark.parametrize(
+    ("stream", "reason"),
+    [
+        (
+            (
+                init(),
+                assistant(text("PRIVATE partial")),
+                synthetic("Output token limit hit. Resume directly."),
+                assistant(text("rest")),
+                result(),
+            ),
+            "output_limit",
+        ),
+        ((init(), synthetic("Please continue."), result()), "continuation"),
+        ((init(), {"type": "user"}, result()), "continuation"),
+        ((init(), result(num_turns=2)), "continuation"),
+        ((init(), assistant(text(), error="max_output_tokens"), result()), "output_limit"),
+        (
+            (init(), {"type": "assistant", "message": {"stop_reason": "max_tokens"}}, result()),
+            "output_limit",
+        ),
+    ],
+)
+def test_any_continuation_ends_the_run_at_once(
+    store: WorkspaceStore, cli: CliDouble, stream: tuple, reason: str
+) -> None:
+    cli.configure(stream=stream, hang=True)  # The CLI would go on; it is stopped.
+    outcome = plan(store, provider(cli))
+    assert (outcome.status, outcome.text) == (RunStatus.FAILED, "")
+    facts = store.run_facts()[outcome.run.id]
+    assert (facts["reason"], facts["cleanup"]) == (reason, "confirmed")
+
+
+def test_rejected_content_is_nowhere_in_the_state(
+    store: WorkspaceStore, store_path: Path, cli: CliDouble
+) -> None:
+    secret = "ZZ-REJECTED-CONTENT-ZZ"
+    cli.configure(stream=(init(), assistant(text(secret)), result(result=secret)))
+    plan(store, provider(cli))
+    stored = b"".join(p.read_bytes() for p in store_path.parent.iterdir() if p.is_file())
+    assert secret.encode() not in stored and b"run_finished" in stored
+
+
+def test_every_run_records_who_what_and_how_it_ended(store: WorkspaceStore, cli: CliDouble) -> None:
+    outcome = plan(store, provider(cli), instruction="Plan it")
+    facts = store.run_facts()[outcome.run.id]
+    assert facts["confirmation"] == "per_request" and facts["confirmed_at"]
+    assert facts["request_sha256"] == hashlib.sha256(b"Plan it").hexdigest()
+    assert facts["disclosure_sha256"] == hashlib.sha256(b"shown").hexdigest()
+    assert (facts["provider_name"], facts["model"]) == ("Claude Code", "claude-sonnet-5-5")
+    assert (facts["cli_version"], facts["binary_sha256"]) == ("2.1.333", "test-double")
+    assert facts["config_sha256"] == adapter_module.configuration_digest()
+    assert (facts["reason"], facts["cleanup"]) == ("completed", "confirmed")
+    assert 0 <= facts["cleanup_ms"] <= 3000 and facts["duration_ms"] >= facts["cleanup_ms"]
+    started = next(e for e in store.list_events() if e.kind is EventKind.RUN_STARTED)
+    assert started.attributes["confirmation"] == "per_request"  # Stored with the start.
+
+
+def test_identity_not_reported_stays_absent(store: WorkspaceStore, cli: CliDouble) -> None:
+    cli.configure(stream=(result(is_error=True),))
+    outcome = plan(store, provider(cli))
+    facts = store.run_facts()[outcome.run.id]
+    assert "model" not in facts and "cli_version" not in facts
+
+
+@pytest.mark.parametrize("given", [None, ("Another request", "shown")])
+def test_no_live_run_starts_without_its_confirmation(
+    store: WorkspaceStore, cli: CliDouble, given: tuple | None
+) -> None:
+    confirmation = None if given is None else Confirmation.of(*given)
+    with pytest.raises(AuthorizationError, match="confirmed"):
+        plan(store, provider(cli), confirmation=confirmation)
+    assert store.list_runs() == () and cli.calls == []
+
+
+def test_cleanup_confirmed_too_late_is_unconfirmed(store: WorkspaceStore, cli: CliDouble) -> None:
+    outcome = plan(store, provider(cli), cleanup_limit=-1.0)
+    assert (outcome.status, outcome.provider_stopped) == (RunStatus.FAILED, False)
+    assert store.get_run(outcome.run.id).status is RunStatus.RUNNING
+    assert store.unconfirmed_cleanups() == (outcome.run.id,)
+
+
+@pytest.mark.parametrize("killable", [True, False])
+def test_the_independent_check_finds_what_tracking_missed(
+    store: WorkspaceStore, cli: CliDouble, monkeypatch: pytest.MonkeyPatch, killable: bool
+) -> None:
+    """Negative control: tracking is switched off, so a child really survives it."""
+    cli.configure(children=["own-session"])
+
+    async def blind(tree: ProcessTree) -> None:
+        await tree.exit_code(2.0)
+        tree.process.stdin.close()
+        tree.process._transport.close()  # Tidy the pipes; the processes are left alone.
+
+    monkeypatch.setattr(ProcessTree, "terminate", blind)
+    if not killable:
+        monkeypatch.setattr(adapter_module.os, "kill", lambda pid, signum: None)
+    outcome = plan(store, provider(cli))
+    if killable:  # Found, killed and verified gone.
+        assert outcome.status is RunStatus.COMPLETED and not any(map(alive, cli.children))
+    else:
+        assert (outcome.status, outcome.provider_stopped) == (RunStatus.FAILED, False)
+        assert store.unconfirmed_cleanups() and any(map(alive, cli.children))
 
 
 def test_sanitized_live_evidence_replays(store: WorkspaceStore, cli: CliDouble) -> None:
@@ -833,7 +977,12 @@ def test_cancellation_removes_the_whole_process_tree(store: WorkspaceStore, cli:
         watcher = asyncio.create_task(once_running())
         session = planning_session(store)
         outcome = await Dispatcher(store, [provider(cli)], poll_seconds=0.01).plan(
-            session.id, "claude-code", "Plan", actor=HUMAN, cancel=cancel
+            session.id,
+            "claude-code",
+            "Plan",
+            actor=HUMAN,
+            cancel=cancel,
+            confirmation=Confirmation.of("Plan", "shown"),
         )
         await watcher
         return outcome
@@ -849,7 +998,13 @@ def test_cancelling_the_task_also_cleans_up(store: WorkspaceStore, cli: CliDoubl
     async def scenario() -> None:
         session = planning_session(store)
         task = asyncio.create_task(
-            Dispatcher(store, [provider(cli)]).plan(session.id, "claude-code", "Plan", actor=HUMAN)
+            Dispatcher(store, [provider(cli)]).plan(
+                session.id,
+                "claude-code",
+                "Plan",
+                actor=HUMAN,
+                confirmation=Confirmation.of("Plan", "shown"),
+            )
         )
         while len(cli.children) < 2:
             await asyncio.sleep(0.01)
@@ -907,7 +1062,10 @@ def test_surviving_processes_leave_the_run_unfinished(
     outcome = plan(store, adapter, session, timeout_seconds=2)
     assert outcome.provider_stopped is False
     assert outcome.run.status is RunStatus.RUNNING
-    with pytest.raises(TransitionError, match="unfinished"):
+    assert (outcome.status, outcome.text) == (RunStatus.FAILED, "")
+    assert store.unconfirmed_cleanups() == (outcome.run.id,)
+    assert store.run_facts()[outcome.run.id]["cleanup"] == "unconfirmed"
+    with pytest.raises(ProviderError, match="blocked"):  # A new dispatcher knows it too.
         plan(store, adapter, session)
     assert any(map(alive, cli.children))
     assert EventKind.RUN_FINISHED not in [event.kind for event in store.list_events()]

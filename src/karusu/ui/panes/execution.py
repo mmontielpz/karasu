@@ -2,6 +2,7 @@
 
 import json
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import ClassVar
 
 from textual.app import ComposeResult
@@ -21,6 +22,7 @@ from karusu.ui.mascot import MascotView
 from karusu.ui.panes.base import Pane
 from karusu.ui.state import observe
 from karusu.ui.text import bullets, clean, clock, one_line
+from karusu.ui.timeline import activity_text as planning_facts
 
 # Condition: symbol, theme color. Each differs by symbol and word, never by color alone.
 CONDITIONS = {
@@ -177,6 +179,8 @@ class ExecutionPane(Pane):
     ]
 
     def compose(self) -> ComposeResult:
+        with VerticalScroll(id="planning-activity", can_focus=False):
+            yield Static("", id="planning-facts", markup=False)
         with Horizontal(id="summary"):
             yield MascotView(largest=SpriteSize.STANDARD, id="raven")
             yield Static("", id="situation", markup=False)
@@ -192,16 +196,36 @@ class ExecutionPane(Pane):
             yield Static("", id="activity", markup=False)
         yield Static("", id="scenario", classes="quiet", markup=False)
 
+    def _tick(self) -> None:
+        if not self.controller.closed and self.controller.planning_busy:
+            self._show_planning()
+
     def on_mount(self) -> None:
+        self.set_interval(1.0, self._tick)
         self._missions: tuple[str, ...] = ()
         self._activity = ""
         self._reported = ""
         self.refresh_view()
 
     def primary(self) -> Widget:
+        if self.has_class("planning"):
+            return self.query_one("#planning-activity")
         return self.query_one("#missions", OptionList)
 
+    def _show_planning(self) -> None:
+        """While planning is the work at hand, this pane shows it instead of a mission."""
+        entries = self.controller.planning_activity()
+        self.set_class(bool(entries), "planning")
+        self.border_title = "Activity · F5" if entries else f"{self.TITLE} · {self.KEY}"
+        # Focusable only while it stays shown once focused: when no mission would replace it.
+        activity = self.query_one("#planning-activity")
+        activity.can_focus = bool(entries) and self.controller.selected_mission() is None
+        if entries:
+            facts = planning_facts(entries, datetime.now(UTC))
+            self.query_one("#planning-facts", Static).update(facts)
+
     def refresh_view(self) -> None:
+        self._show_planning()
         view = self.controller.execution_view()
         self.view = view
         self._show_missions(view)

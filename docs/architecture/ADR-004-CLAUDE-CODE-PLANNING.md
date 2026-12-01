@@ -203,3 +203,42 @@ hosts are reachable is decided outside the sandbox. A test pins these properties
   single-user machine, an owner-only read-only copy of the qualified binary, digest checks
   before and after and no other agent running. None of this protects against a malicious
   process of the same user, and KARUSU claims no such protection.
+
+## Amendment (KARUSU-010-R3, reliability and observability)
+
+- Date: 2026-12-01 UTC
+- Basis: the supervised live validation of KARUSU-010 (result **PARTIAL**, kept as recorded)
+  and owner decisions of the same date
+- Status: **implemented and verified offline only; no live request was made with it**
+
+One live request returned output beyond the configured limit and no valid plan; automatic
+continuation is the likely, unconfirmed cause. When its process inspection ran cannot be
+established, and nothing here settles that.
+
+### Decisions
+
+- **Bounds.** `summary` optional, at most 400 characters; `steps` 1-10, `risks` 1-5,
+  `constraints` and `acceptance_criteria` 0-5; one line and at most 240 characters per item.
+  Stated in the instruction, checked as a whole.
+- **No continuation.** A turn added by the CLI, a reply stopped at the output limit or a
+  result of more than one turn ends the run (`output_limit` or `continuation`). Detection
+  cannot undo a request the CLI has already sent.
+- **Rejections** record a reason from a closed list and sizes. Rejected text is not stored.
+- **Records,** in the existing run events: with the start, the confirmation (mode, time,
+  digests of the disclosure and of the exact text); with the end, provider, model, CLI
+  version, binary and configuration digests as far as established, reason, duration, cleanup
+  state and time. A live run cannot be recorded without a matching confirmation.
+- **Cleanup.** An ending is recorded as completed, failed, cancelled or timed out only if the
+  processes are confirmed gone within 3 seconds of the decision to stop. Otherwise an
+  explicit cleanup failure is recorded, the run stays unfinished, and live requests are
+  blocked until a person abandons it and KARUSU restarts.
+- **Independent check.** After the process tree is down, `providers/residents.py` looks for
+  any process whose arguments, working directory or mounts name the run's own directory,
+  without using parent or group tracking. It reads `/proc` and starts nothing.
+
+### Limitations
+
+- A confirmation and every record are self-declared local data, not authenticated evidence.
+- The independent check sees only processes of this user that `/proc` exposes; one that left
+  the sandbox with neither the mount, the directory nor the argument would not be seen.
+- If the block was caused in this process, it lasts until restart even after abandoning.

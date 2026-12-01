@@ -29,7 +29,9 @@ a shell. `app/governed.py` runs the approved check and the verifier through
 `providers/process.py`. Vendor names appear only in `providers/claude_code/` and the composition point
 `app/providers.py`. The workspace dispatches to the simulation and, for planning only and by explicit choice,
 to the qualified live adapter. `providers/claude_code/relay.py` runs inside the sandbox and
-is the one further module that starts a process.
+is the one further module that starts a process. `providers/residents.py` only reads `/proc` to
+confirm that nothing of a run remains. The planning timeline (`app/timeline.py`) is built from
+persisted messages, runs and run events.
 
 ```text
 CLI ──> UI ──> App ──> Dispatch ──> Storage ──> Domain

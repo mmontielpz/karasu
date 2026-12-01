@@ -30,12 +30,36 @@ def _count(value: object) -> int | None:
     return value if type(value) is int and value >= 0 else None
 
 
+class StreamStop(ProviderError):
+    """The run must end now. `reason` is from a closed list and holds no provider content."""
+
+    def __init__(self, code: ErrorCode, message: str, reason: str) -> None:
+        super().__init__(code, message)
+        self.reason = reason
+
+
+def _continued(reason: str) -> StreamStop:
+    return StreamStop(
+        ErrorCode.PROTOCOL_ERROR, "the CLI went on past one reply, which is not allowed", reason
+    )
+
+
+def _continuation_reason(message: dict) -> str:
+    body = message.get("message")
+    content = body.get("content") if isinstance(body, dict) else None
+    texts = [b.get("text") for b in content if isinstance(b, dict)] if type(content) is list else []
+    limit = any(isinstance(t, str) and "output token limit" in t.lower() for t in texts)
+    return "output_limit" if limit else "continuation"
+
+
 class StreamParser:
     """Feed it one line at a time; `outcome` is set once the terminal message arrives."""
 
     def __init__(self) -> None:
         self.outcome: ProviderOutcome | None = None
         self.ignored = 0
+        self.identity: dict[str, str] = {}
+        self.reply_bytes = 0
         self._session_id: str | None = None
         self._api_error: str | None = None
 
@@ -57,6 +81,8 @@ class StreamParser:
             self._assistant(message)
         elif kind == "result":
             self._result(message)
+        elif kind == "user":  # With no tools, only the CLI itself adds a turn: to go on.
+            raise _continued(_continuation_reason(message))
         else:
             self.ignored += 1  # Progress, rate limit notices, future types.
 
@@ -87,6 +113,7 @@ class StreamParser:
         if not isinstance(session_id, str) or not session_id:
             raise _malformed("no session identifier")
         self._session_id = session_id
+        self.identity = {"model": MODEL, "cli_version": VERSION}  # As reported and checked.
 
     def _assistant(self, message: dict) -> None:
         if self._session_id is None:
@@ -96,6 +123,10 @@ class StreamParser:
         if isinstance(message.get("error"), str):
             self._api_error = message["error"]
         body = message.get("message")
+        if message.get("error") == "max_output_tokens" or (
+            isinstance(body, dict) and body.get("stop_reason") == "max_tokens"
+        ):
+            raise _continued("output_limit")
         content = body.get("content") if isinstance(body, dict) else None
         if not isinstance(content, list):
             raise _malformed("assistant message without content")
@@ -104,8 +135,10 @@ class StreamParser:
                 raise _malformed("untyped content block")
             if block["type"].endswith("tool_use"):
                 raise _violation("a tool was requested")
-            if block["type"] == "text" and not isinstance(block.get("text"), str):
-                raise _malformed("text block without text")
+            if block["type"] == "text":
+                if not isinstance(block.get("text"), str):
+                    raise _malformed("text block without text")
+                self.reply_bytes += len(block["text"].encode("utf-8", errors="replace"))
 
     def _result(self, message: dict) -> None:
         subtype, failed = message.get("subtype"), message.get("is_error")
@@ -120,6 +153,8 @@ class StreamParser:
             raise _malformed("result belongs to another session")
         if message.get("permission_denials"):
             raise _violation("a tool was requested")
+        if not failed and message.get("num_turns", 1) != 1:
+            raise _continued("continuation")
         models = message.get("modelUsage")
         if models is not None and (not isinstance(models, dict) or set(models) - {MODEL}):
             raise _violation("another model was used")

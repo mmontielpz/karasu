@@ -81,6 +81,37 @@ Tree {
     color: $foreground;
     border-left: outer $border-blurred;
 }
+.card {
+    height: auto;
+}
+.card Static {
+    height: auto;
+}
+.card-head {
+    text-style: bold;
+}
+.card Collapsible {
+    border-top: none;
+    background: transparent;
+    padding: 0;
+}
+#planning-activity {
+    display: none;
+    height: 1fr;
+}
+#planning-facts {
+    height: auto;
+}
+#pane-execution.planning #planning-activity {
+    display: block;
+}
+#pane-execution.planning > #summary,
+#pane-execution.planning > #missions,
+#pane-execution.planning > #detail,
+#pane-execution.planning > #activity-box,
+#pane-execution.planning > #scenario {
+    display: none;
+}
 #records {
     height: auto;
     max-height: 8;

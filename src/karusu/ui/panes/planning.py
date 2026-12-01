@@ -7,7 +7,7 @@ from textual.binding import Binding
 from textual.containers import VerticalScroll
 from textual.content import Content
 from textual.widget import Widget
-from textual.widgets import Collapsible, OptionList, Static, TextArea
+from textual.widgets import Collapsible, OptionList, Static
 from textual.widgets.option_list import Option
 
 from karusu.domain import (
@@ -22,12 +22,14 @@ from karusu.domain import (
 from karusu.ui.dialogs import GateDialog, ProposalDialog, RecordDialog, RecordStatusDialog
 from karusu.ui.panes.base import Pane
 from karusu.ui.text import clean, one_line
+from karusu.ui.timeline import Composer, RequestCard
 
-EMPTY = (
-    "Describe an engineering task below.\n"
-    "Replies are simulated unless a live planner is enabled and chosen (Ctrl+O). The "
-    "conversation is saved on this machine."
+UNCONFIRMED_SHORT = (
+    "Cleanup not confirmed: live requests are blocked. Check your processes, abandon the "
+    "request (Ctrl+T), then restart KARUSU."
 )
+
+EMPTY = "Describe a task below. Enter sends it. The conversation stays on this machine."
 
 
 class PlanningPane(Pane):
@@ -35,10 +37,10 @@ class PlanningPane(Pane):
     TITLE = "Planning"
     KEY = "F6"
     BINDINGS: ClassVar = [
-        Binding("ctrl+s", "send", "Send"),
+        Binding("ctrl+s", "send", "Send"),  # Enter does the same from the message box.
         Binding("ctrl+n", "propose", "Propose mission"),
         Binding("ctrl+r", "record", "Add record"),
-        Binding("ctrl+t", "stop", "Stop reply"),
+        Binding("ctrl+t", "stop", "Stop"),
         Binding("ctrl+o", "planner", "Planner"),
     ]
 
@@ -49,69 +51,95 @@ class PlanningPane(Pane):
         yield Static("", id="planning-status", classes="status", markup=False)
         with Collapsible(title="Engineering context", id="context"):
             yield OptionList(id="records")
-        yield TextArea(id="message", placeholder="Describe an engineering task…")
+        yield Composer(id="message", placeholder="Enter sends · Ctrl+J new line · Esc cancels")
 
     def on_mount(self) -> None:
-        self._last_sequence = 0
+        self._shown: dict[str, tuple[tuple, Widget]] = {}
         self._records: tuple[str, ...] = ()
+        self.set_interval(1.0, self._tick)
         self.refresh_view()
 
+    def _tick(self) -> None:
+        if not self.controller.closed and self.controller.planning_busy:
+            self.refresh_view()
+
     def primary(self) -> Widget:
-        return self.query_one("#message", TextArea)
+        return self.query_one("#message", Composer)
+
+    def on_composer_submitted(self, event: Composer.Submitted) -> None:
+        event.stop()
+        if not self.controller.planning_busy:
+            self.action_send()
 
     def refresh_view(self) -> None:
-        self._show_messages()
+        self._show_timeline()
         busy = self.controller.planning_busy
         planner = self.controller.planner
         partial = self.query_one("#partial", Static)
-        partial.display = busy
-        if busy:
-            shown = clean(self.controller.planning_partial)
-            partial.update(f"{planner.label}\n{shown}▌")
-            self.query_one("#history").scroll_end(animate=False)
-        stale = self.controller.unfinished_planning_run()
-        status = ""
-        if busy and planner.live:
-            status = (
-                "… Waiting for a live reply. It is shown only once it is complete and valid. "
-                "Ctrl+T cancels."
-            )
-        elif busy:
-            status = "… Receiving a simulated reply. Ctrl+T stops it."
-        elif stale is not None:
-            status = "! An earlier reply never finished. Press Ctrl+T to abandon it."
-        else:
-            status = self._planner_status()
+        partial.display = busy and bool(self.controller.planning_partial)
+        if partial.display:
+            partial.update(f"{planner.label}\n{clean(self.controller.planning_partial)}▌")
         line = self.query_one("#planning-status", Static)
+        status = self._status()
         line.update(status)
         line.display = bool(status)
         self._show_context()
         self.refresh_bindings()
 
-    def _planner_status(self) -> str:
+    def _status(self) -> str:
+        """The current state in as few words as it takes, and the next action."""
         controller = self.controller
         planner = controller.planner
+        if controller.planning_busy:
+            if planner.live:
+                return "… LIVE request running. A plan appears only when valid. Esc cancels."
+            return "… Simulated reply. Esc cancels."
+        stale = controller.unfinished_planning_run()
+        if controller.cleanup_blocked:
+            return f"! {UNCONFIRMED_SHORT}"
+        if stale is not None:
+            return "! An earlier request never finished. Ctrl+T abandons it."
         lines = []
         if planner.live:
-            state = "ready" if controller.planner_ready else "not ready"
-            lines.append(f"LIVE {planner.label}: {state}. {clean(controller.planner_readiness)}")
-            if not controller.planner_ready and planner.sign_in:
-                lines.append(f"Sign in from a terminal, then choose it again:\n{planner.sign_in}")
+            if controller.planner_ready:
+                lines.append(f"LIVE {planner.label} · ready · every request is confirmed")
+            else:
+                lines.append(
+                    f"LIVE {planner.label} · not ready: {clean(controller.planner_readiness)}"
+                )
+                if planner.sign_in:
+                    lines.append(f"Next, in a terminal:\n{planner.sign_in}")
+                lines.append("Then Ctrl+O twice to check again.")
+        else:
+            offered = " · Ctrl+O for live" if len(controller.planners) > 1 else ""
+            lines.append(f"SIMULATED planning · no model is called{offered}")
         if controller.planning_outcome:
             lines.append(controller.planning_outcome)
         return "\n".join(lines)
 
-    def _show_messages(self) -> None:
-        new = self.controller.messages(after=self._last_sequence)
-        if not new:
-            return
+    def _show_timeline(self) -> None:
+        """Mount what is new and replace what changed; the rest keeps its open details."""
         history = self.query_one("#history", VerticalScroll)
-        history.mount_all(
-            [self._bubble(message) for message in new], before=self.query_one("#partial")
-        )
-        self._last_sequence = new[-1].sequence
-        self.query_one("#empty").display = False
-        history.scroll_end(animate=False)
+        partial = self.query_one("#partial", Static)
+        grew = False
+        for entry in self.controller.timeline():
+            signature = (
+                entry.state,
+                entry.message.id if entry.message else None,
+                entry.facts.get("cleanup"),
+            )
+            known = self._shown.get(entry.key)
+            if known and known[0] == signature:
+                continue
+            widget = self._bubble(entry.message) if entry.run is None else RequestCard(entry)
+            history.mount(widget, before=known[1] if known else partial)
+            if known:
+                known[1].remove()
+            self._shown[entry.key] = (signature, widget)
+            grew = True
+        if grew:
+            self.query_one("#empty").display = False
+            history.scroll_end(animate=False)
 
     def _bubble(self, message: Message) -> Static:
         human = message.author is ActorKind.HUMAN
@@ -174,7 +202,7 @@ class PlanningPane(Pane):
         return True
 
     def action_send(self) -> None:
-        box = self.query_one("#message", TextArea)
+        box = self.query_one("#message", Composer)
         text = box.text.strip()
         if not text:
             return
@@ -182,7 +210,7 @@ class PlanningPane(Pane):
             self.app.notify(f"Messages are limited to {MAX_MESSAGE_CHARS} characters.")
             return
         if self.controller.unfinished_planning_run() is not None:
-            self.app.notify("Abandon the unfinished reply first (Ctrl+T).", severity="warning")
+            self.app.notify("Abandon the unfinished request first (Ctrl+T).", severity="warning")
             return
         planner = self.controller.planner
         if not planner.live:
@@ -196,7 +224,8 @@ class PlanningPane(Pane):
         def confirmed(reference: str | None) -> None:
             if reference is None or self.controller.planner is not planner:
                 return
-            if self.attempt(lambda: self.controller.send(text)):
+            confirmation = self.controller.confirm(text)
+            if self.attempt(lambda: self.controller.send(text, confirmation)):
                 box.clear()
 
         notice = (
@@ -217,7 +246,7 @@ class PlanningPane(Pane):
             self.attempt(lambda: self.controller.abandon_run(stale.id))
 
     def action_record(self) -> None:
-        draft = self.query_one("#message", TextArea).text.strip()
+        draft = self.query_one("#message", Composer).text.strip()
 
         def done(value: tuple[bool, str, str] | None) -> None:
             if value is None:
@@ -235,7 +264,7 @@ class PlanningPane(Pane):
 
     def action_propose(self) -> None:
         """Prefill from the draft, else from the latest thing the person said."""
-        draft = self.query_one("#message", TextArea).text.strip()
+        draft = self.query_one("#message", Composer).text.strip()
         if not draft:
             said = [m for m in self.controller.messages() if m.author is ActorKind.HUMAN]
             draft = said[-1].content if said else ""

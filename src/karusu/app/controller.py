@@ -25,10 +25,12 @@ from karusu.app.providers import (
     Planner,
     ProviderReport,
     live_planner,
+    provider_label,
     provider_reports,
 )
 from karusu.app.status import Action, MissionSituation, assess, latest_run
-from karusu.dispatch import Dispatcher, RunResult, StreamEvent, StreamEventKind
+from karusu.app.timeline import REASONS, UNCONFIRMED, Entry, planning_timeline
+from karusu.dispatch import Confirmation, Dispatcher, RunResult, StreamEvent, StreamEventKind
 from karusu.domain import (
     MAX_MESSAGE_CHARS,
     RETIRED_STATUSES,
@@ -39,7 +41,6 @@ from karusu.domain import (
     Decision,
     DocumentReference,
     DomainError,
-    ErrorCode,
     EventKind,
     ExecutionEvent,
     ExecutionScope,
@@ -70,17 +71,6 @@ MAX_SHOWN_MESSAGES = 200
 MAX_SHOWN_EVENTS = 300
 MAX_STREAM_ITEMS = 500
 RUN_TIMEOUT_SECONDS = 600.0
-# What a person can do about a planning attempt that gave no result.
-PLANNING_ADVICE = {
-    ErrorCode.UNAUTHENTICATED: "Sign in with the provider's own command, then check again.",
-    ErrorCode.UNAVAILABLE: "Check the provider's readiness in this pane.",
-    ErrorCode.UNSUPPORTED_CAPABILITY: "This provider build or setup is not qualified.",
-    ErrorCode.PROTOCOL_ERROR: "The reply was not a valid plan, so nothing was saved. Try again.",
-    ErrorCode.POLICY_VIOLATION: "The provider did not keep the planning policy. Stop using it "
-    "until this is understood.",
-    ErrorCode.RATE_LIMITED: "The provider reports a usage limit. Wait before trying again.",
-    ErrorCode.PROVIDER_FAILURE: "The provider or the connection failed. Try again.",
-}
 SHUTDOWN_SECONDS = 10.0
 
 # What a failed request can raise. Messages from these are written to be shown.
@@ -268,13 +258,46 @@ class WorkspaceController:
             after = page[-1].sequence
         return tuple(found)
 
+    def timeline(self) -> tuple[Entry, ...]:
+        """Messages and requests with their recorded endings, oldest first."""
+        return planning_timeline(self.store, self.messages(), running=self.planning_busy)
+
+    def planning_activity(self) -> tuple[Entry, ...]:
+        """What the activity pane shows for planning: nothing while a mission needs it.
+
+        Planning is shown while it runs, while its pane is in use, or when there is no
+        mission to show instead.
+        """
+        if self._closed or self.live is not None:
+            return ()
+        if not (
+            self.planning_busy
+            or self.preferences.pane == "planning"
+            or self.selected_mission() is None
+        ):
+            return ()
+        entries = self.timeline()
+        return entries if any(entry.run is not None for entry in entries) else ()
+
+    @property
+    def cleanup_blocked(self) -> bool:
+        return not self._closed and self._dispatcher.cleanup_blocked
+
+    def confirm(self, text: str) -> Confirmation:
+        """The person's confirmation of exactly this text and what they were just told."""
+        return Confirmation.of(text.strip(), self.planner.disclosure)
+
+    def _matches(self, confirmation: Confirmation, content: str) -> bool:
+        expected = self.confirm(content)
+        return (confirmation.request_sha256, confirmation.disclosure_sha256) == (
+            expected.request_sha256,
+            expected.disclosure_sha256,
+        )
+
     def speaker(self, message: Message) -> str:
         """Who wrote an agent message, from the provider its session is bound to."""
         provider = self.store.get_session(message.session_id).provider
-        names = {planner.provider: planner.label for planner in self.planners}
-        if provider is None:
-            return "Agent"
-        return names.get(provider.provider, provider.provider)
+        return "Agent" if provider is None else provider_label(provider.provider)
 
     def next_planner(self) -> None:
         """Choose the next planner and check it. Nothing is sent to any model."""
@@ -312,20 +335,26 @@ class WorkspaceController:
     def planning_busy(self) -> bool:
         return self._planning_task is not None and not self._planning_task.done()
 
-    def send(self, text: str) -> asyncio.Task:
+    def send(self, text: str, confirmation: Confirmation | None = None) -> asyncio.Task:
         """Record the human's message, then ask the planning provider for a reply."""
         if self.planning_busy:
             raise ValidationError("wait for the current reply, or stop it")
+        if self.planner.live and self.cleanup_blocked:
+            raise ValidationError("a cleanup was not confirmed; live requests are blocked")
         if self.unfinished_planning_run() is not None:
-            raise ValidationError("abandon the unfinished reply first")
+            raise ValidationError("abandon the unfinished request first")
         if not self.planner_ready:
             raise ValidationError(f"{self.planner.label} is not ready")
         content = text.strip()
+        if self.planner.live and not (confirmation and self._matches(confirmation, content)):
+            raise ValidationError("confirm this request before it is sent")
         self.planning_outcome = ""
         self.store.add_message(self._message(ActorKind.HUMAN, content))
         self._planning_cancel = asyncio.Event()
         self.planning_partial = ""
-        self._planning_task = self._start(self._plan(content, self._planning_cancel), "Planning")
+        self._planning_task = self._start(
+            self._plan(content, self._planning_cancel, confirmation), "Planning"
+        )
         self._changed()
         return self._planning_task
 
@@ -340,13 +369,16 @@ class WorkspaceController:
             content=content,
         )
 
-    async def _plan(self, instruction: str, cancel: asyncio.Event) -> RunResult:
+    async def _plan(
+        self, instruction: str, cancel: asyncio.Event, confirmation: Confirmation | None
+    ) -> RunResult:
         session, planner = self.planning_session, self.planner
 
         def on_event(event: StreamEvent) -> None:
             if event.kind is StreamEventKind.TEXT:
                 self.planning_partial += event.text
-                self._changed()
+            if event.kind in (StreamEventKind.TEXT, StreamEventKind.STARTED):
+                self._changed()  # A started request is now on record and can be shown.
 
         try:
             continuing = self.store.continuation_for(session.id, planner.provider)
@@ -359,6 +391,7 @@ class WorkspaceController:
                 timeout_seconds=planner.timeout_seconds,
                 on_event=on_event,
                 cancel=cancel,
+                confirmation=confirmation,
             )
             if result.status is RunStatus.COMPLETED and result.text.strip():
                 # A live reply keeps its origin with it. The run record holds status and usage.
@@ -373,13 +406,18 @@ class WorkspaceController:
                 cut = " It was cut to fit." if len(result.text) > len(reply) else ""
                 self.planning_outcome = f"Plan received and saved.{cut}" if planner.live else ""
             else:
-                advice = PLANNING_ADVICE.get(result.error, "")
-                ended = result.status.value.replace("_", " ")
-                self.planning_outcome = f"No reply: the planning run {ended}. {advice}".strip()
+                facts = self.store.run_facts().get(result.run.id, {})
+                if not result.provider_stopped:
+                    self.planning_outcome = UNCONFIRMED
+                else:
+                    advice = REASONS.get(str(facts.get("reason")), "")
+                    ended = result.status.value.replace("_", " ")
+                    self.planning_outcome = f"No reply: the planning run {ended}. {advice}"
+                    self.planning_outcome = self.planning_outcome.strip()
                 self._notice(self.planning_outcome, "warning")
             return result
         except ProviderError as error:
-            self.planning_outcome = f"Not started: {PLANNING_ADVICE.get(error.code, error)}"
+            self.planning_outcome = f"Not started: {REASONS.get(error.code.value, error)}"
             raise
         finally:
             self.planning_partial = ""
@@ -389,11 +427,17 @@ class WorkspaceController:
             self._planning_cancel.set()
 
     def unfinished_planning_run(self) -> ProviderRun | None:
-        """A planning run left open, for example by a crash."""
+        """A planning run of any planner left open, for example by a crash."""
         if self._closed or self.planning_busy:
             return None
-        runs = self.store.list_runs(session_id=self.planning_session.id)
-        return next((run for run in runs if run.status is RunStatus.RUNNING), None)
+        return next(
+            (
+                entry.run
+                for entry in self.timeline()
+                if entry.run is not None and entry.run.status is RunStatus.RUNNING
+            ),
+            None,
+        )
 
     # Requirements, decisions and documents
 

@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 from cli_double import RENDERED, CliDouble, DoubleProvider, init, result
 from gitrepo import make_repo
-from textual.widgets import Static, TextArea
+from textual.widgets import Collapsible, Static, TextArea
 
 from karusu.app import WorkspaceController
 from karusu.app.providers import describe_live
@@ -23,6 +23,7 @@ from karusu.providers.claude_code import sandbox
 from karusu.providers.planning import FORMAT_INSTRUCTION
 from karusu.providers.process import ProcessTree
 from karusu.ui.dialogs import GateDialog
+from karusu.ui.timeline import RequestCard
 from karusu.ui.workspace_app import WorkspaceApp
 
 
@@ -63,6 +64,10 @@ async def choose_live(controller: WorkspaceController) -> None:
     await controller._checking
 
 
+def send(controller: WorkspaceController, text: str) -> asyncio.Task:
+    return controller.send(text, controller.confirm(text))
+
+
 def contents(controller: WorkspaceController) -> list[tuple[ActorKind, str]]:
     return [(message.author, message.content) for message in controller.messages()]
 
@@ -88,7 +93,7 @@ def test_a_live_plan_is_saved_with_its_metadata_and_recovered(bench: Bench) -> N
     async def scenario() -> None:
         controller = await bench.open()
         await choose_live(controller)
-        await controller.send("Plan a parser")
+        await send(controller, "Plan a parser")
         run = controller.store.list_runs()[-1]
         assert run.status is RunStatus.COMPLETED and run.provider == "claude-code"
         assert run.usage.output_tokens == 20
@@ -174,8 +179,8 @@ def test_enabling_live_planning_runs_nothing_unqualified(
 @pytest.mark.parametrize(
     ("stream", "advice"),
     [
-        ((init(), result(result="not a plan")), "not a valid plan"),
-        ((init(tools=["Read"]),), "did not keep the planning policy"),
+        ((init(), result(result="not a plan")), "not a JSON object"),
+        ((init(tools=["Read"]),), "policy was not upheld"),
         ((init(), result(is_error=True, api_error_status=429)), "usage limit"),
     ],
 )
@@ -188,7 +193,7 @@ def test_a_failed_attempt_saves_no_reply_and_says_what_to_do(
         controller = await bench.open()
         try:
             await choose_live(controller)
-            await controller.send("Plan a parser")
+            await send(controller, "Plan a parser")
             assert [author for author, _ in contents(controller)] == [ActorKind.HUMAN]
             assert advice in controller.planning_outcome
             assert controller.store.list_runs()[-1].status is RunStatus.FAILED
@@ -212,7 +217,7 @@ def test_cancel_and_timeout_end_the_run_and_its_processes(
                 from dataclasses import replace
 
                 controller.planner = replace(controller.planner, timeout_seconds=1.0)
-            task = controller.send("Plan a parser")
+            task = send(controller, "Plan a parser")
             while len(bench.cli.children) < 2:
                 await asyncio.sleep(0.01)
             assert controller.planning_busy
@@ -452,7 +457,7 @@ def test_the_pane_confirms_each_live_request_and_shows_the_saved_plan(bench: Ben
                 await controller._checking
                 await pilot.pause()
                 status = str(pane.query_one("#planning-status", Static).render())
-                assert "LIVE Claude Code: ready" in status
+                assert "LIVE Claude Code · ready" in status
                 assert "LIVE PLANNING" in str(app.screen_stack[0].query_one("#header").render())
                 box = pane.query_one("#message", TextArea)
                 box.text = "Plan a parser"
@@ -485,8 +490,10 @@ def test_the_pane_confirms_each_live_request_and_shows_the_saved_plan(bench: Ben
                 assert bench.cli.runs[0]["stdin"] == f"Plan a parser\n\n{FORMAT_INSTRUCTION}"
                 status = str(pane.query_one("#planning-status", Static).render())
                 assert "Plan received and saved." in status
-                shown = [str(w.render()) for w in pane.query(".message.agent")]
-                assert any("Claude Code" in text and "Steps" in text for text in shown)
+                (card,) = pane.query(RequestCard)
+                head = str(card.query_one(".card-head", Static).render())
+                assert "Claude Code · Completed" in head
+                assert [c.title for c in card.query(Collapsible)] == ["Steps (1)", "Risks (1)"]
         finally:
             await controller.shutdown()
 

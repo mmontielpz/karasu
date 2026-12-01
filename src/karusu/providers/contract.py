@@ -6,7 +6,7 @@ and authentication. KARUSU never passes it a credential and never reads one.
 
 import re
 from collections.abc import AsyncGenerator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Protocol
 
@@ -89,6 +89,9 @@ class RunRequest:
     context: tuple[ContextEntry, ...] = ()
     briefs: tuple[str, ...] = ()
     continue_from: str | None = None
+    # Facts the adapter learns while running (identity, reason, sizes, cleanup time). They
+    # survive every ending, including cancellation, and never hold provider content.
+    observed: dict[str, str | int] = field(default_factory=dict, compare=False)
 
 
 class ProviderEventKind(StrEnum):

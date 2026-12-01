@@ -17,6 +17,7 @@ import os
 import re
 import shlex
 import shutil
+import signal
 import stat
 import sys
 import tempfile
@@ -27,7 +28,7 @@ from pathlib import Path
 
 from karusu.domain import ErrorCode, SessionKind
 from karusu.providers.claude_code import sandbox
-from karusu.providers.claude_code.stream import MODEL, VERSION, StreamParser
+from karusu.providers.claude_code.stream import MODEL, VERSION, StreamParser, StreamStop
 from karusu.providers.contract import (
     AuthState,
     Availability,
@@ -37,11 +38,14 @@ from karusu.providers.contract import (
     ProviderOutcome,
     ProviderStatus,
     RunRequest,
+    StopUnconfirmed,
 )
-from karusu.providers.planning import FORMAT_INSTRUCTION, render_plan
+from karusu.providers.planning import FORMAT_INSTRUCTION, check_plan
 from karusu.providers.process import ProcessTree
+from karusu.providers.residents import residents
 
 PROVIDER_ID = "claude-code"
+DISPLAY_NAME = "Claude Code"
 VERIFIED_VERSIONS = frozenset({VERSION})
 # The exact Linux x86-64 binary qualified live. Another build is another compatibility claim.
 QUALIFIED_BINARIES = frozenset({"d8b4eb85b7df544a72d690779048ec5eff60c1475f00cdd4f73d0c473634967b"})
@@ -119,6 +123,7 @@ MAX_LINE_BYTES = 8 * 1024 * 1024
 MAX_STREAM_BYTES = 64 * 1024 * 1024
 MAX_PROBE_BYTES = 256 * 1024
 _DEADLINE_SLACK = 5.0  # The dispatcher enforces the real timeout; this is a backstop.
+_CONFIRM_SECONDS = 0.5  # For the independent check, after the process tree is down.
 
 
 def find_installation(search_path: str | None = None) -> str | None:
@@ -154,6 +159,26 @@ def build_arguments() -> list[str]:
     return arguments
 
 
+async def confirm_gone(marker: str, seconds: float = _CONFIRM_SECONDS) -> None:
+    """Look again, independently of the process tree. Anything found is killed and, if it is
+    still there at the deadline, the stop is unconfirmed."""
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + seconds
+    while found := residents(marker):
+        if loop.time() >= deadline:
+            raise StopUnconfirmed("provider processes are still present")
+        for pid in found:
+            with suppress(ProcessLookupError, PermissionError):
+                os.kill(pid, signal.SIGKILL)
+        await asyncio.sleep(0.01)
+
+
+def configuration_digest() -> str:
+    """Identifies the arguments and forced environment of this configuration."""
+    value = json.dumps([build_arguments(), FORCED_ENVIRONMENT], sort_keys=True)
+    return hashlib.sha256(value.encode()).hexdigest()
+
+
 def build_prompt(request: RunRequest) -> str:
     parts = [request.instruction]
     if request.briefs:
@@ -181,6 +206,7 @@ async def _feed(stream: asyncio.StreamWriter, data: bytes) -> None:
 
 class ClaudeCodeProvider:
     provider_id = PROVIDER_ID
+    requires_confirmation = True  # No live run is recorded or started without one.
 
     def __init__(
         self,
@@ -192,9 +218,9 @@ class ClaudeCodeProvider:
         config_directory: Path | None = None,
         managed_paths: Sequence[str] = MANAGED_PATHS,
         probe_timeout: float = 5.0,
-        exit_grace: float = 2.0,
-        term_grace: float = 1.0,
-        kill_grace: float = 1.0,
+        exit_grace: float = 0.75,
+        term_grace: float = 0.5,
+        kill_grace: float = 0.75,
     ) -> None:
         self._enabled = enabled
         self._repository = None if repository is None else Path(repository).resolve()
@@ -218,7 +244,7 @@ class ClaudeCodeProvider:
     async def status(self) -> ProviderStatus:
         """Runs only `--version`, `--help` and `auth status`, without network."""
         try:
-            executable = await self._admit()
+            executable, _ = await self._admit()
             version = await self._check_cli(executable)
         except ProviderError as error:
             return ProviderStatus(
@@ -249,7 +275,10 @@ class ClaudeCodeProvider:
             )
         if request.continue_from is not None:
             raise ProviderError(ErrorCode.CONTINUATION_UNAVAILABLE, "sessions are not kept")
-        executable = await self._admit()
+        observed = request.observed
+        observed["provider_name"] = DISPLAY_NAME
+        observed["config_sha256"] = configuration_digest()
+        executable, observed["binary_sha256"] = await self._admit()
         if Path(request.workspace_root).resolve() != self._repository:
             raise ProviderError(ErrorCode.UNAVAILABLE, "the request is for another repository")
         await self._check_cli(executable)  # Again: the CLI may have changed since `status`.
@@ -263,6 +292,7 @@ class ClaudeCodeProvider:
             relay_directory.mkdir()
             relay = await sandbox.start_relay(relay_directory, self._dial)
             tree = None
+            decided: float | None = None  # When this adapter chose to stop the processes.
             tasks: list[asyncio.Task] = []
             try:
                 argv = self._command(
@@ -307,7 +337,12 @@ class ClaudeCodeProvider:
                     received += len(line)
                     if received > MAX_STREAM_BYTES:
                         raise ProviderError(ErrorCode.PROTOCOL_ERROR, "stream too large")
-                    parser.feed(line)  # Text is withheld until the whole reply is validated.
+                    try:
+                        parser.feed(line)  # Text is withheld until the reply is validated.
+                    finally:
+                        observed.update(parser.identity)
+                        observed["reply_bytes"] = parser.reply_bytes
+                decided = loop.time()
                 tree.members()  # Note descendants while their parents may still be alive.
                 tasks.append(asyncio.create_task(_discard(tree.process.stdout)))
                 code = await tree.exit_code(self._exit_grace)
@@ -321,13 +356,20 @@ class ClaudeCodeProvider:
                 if code not in (0, None) and outcome.error is None:
                     outcome = replace(outcome, text="", error=ErrorCode.PROVIDER_FAILURE)
                 if outcome.error is None:
-                    plan = render_plan(outcome.text)
-                    outcome = (
-                        replace(outcome, text=plan)
-                        if plan is not None
-                        else replace(outcome, text="", error=ErrorCode.PROTOCOL_ERROR)
-                    )
+                    observed["reply_bytes"] = len(outcome.text.encode("utf-8", errors="replace"))
+                    check = check_plan(outcome.text)
+                    if check.text is None:
+                        observed["reason"] = check.reason
+                        outcome = replace(outcome, text="", error=ErrorCode.PROTOCOL_ERROR)
+                    else:
+                        observed["reply_shape"] = check.shape
+                        outcome = replace(outcome, text=check.text)
+            except StreamStop as stop:
+                observed["reason"] = stop.reason
+                raise
             finally:
+                loop = asyncio.get_running_loop()
+                decided = loop.time() if decided is None else decided
                 for task in tasks:
                     task.cancel()
                 try:
@@ -335,15 +377,19 @@ class ClaudeCodeProvider:
                         await tree.terminate()  # First: nothing may delay or skip it.
                     await asyncio.gather(*tasks, return_exceptions=True)
                 finally:
-                    relay.close()  # Even when processes could not be confirmed stopped.
+                    try:
+                        await confirm_gone(Path(base).name)
+                    finally:
+                        relay.close()  # Even when processes could not be confirmed stopped.
+                        observed["cleanup_ms"] = int((loop.time() - decided) * 1000)
         yield outcome  # Only once no process remains.
 
-    async def _admit(self) -> Path:
+    async def _admit(self) -> tuple[Path, str]:
         """The one gate for readiness and execution. Nothing runs until all of it holds."""
         executable = self._locate()
-        await asyncio.to_thread(self._identify, executable)  # Every time; never remembered.
+        digest = await asyncio.to_thread(self._identify, executable)  # Never remembered.
         self._require_config()
-        return executable
+        return executable, digest
 
     def _locate(self) -> Path:
         """Find the executable, and keep it and the sign-in apart from the repository."""
@@ -370,7 +416,7 @@ class ClaudeCodeProvider:
             )
         return path
 
-    def _identify(self, executable: Path) -> None:
+    def _identify(self, executable: Path) -> str:
         """Require the sandbox and the qualified binary. Unreadable means unidentified."""
         if not os.access(sandbox.BUBBLEWRAP, os.X_OK):
             raise ProviderError(ErrorCode.UNAVAILABLE, "the required sandbox is not available")
@@ -384,6 +430,7 @@ class ClaudeCodeProvider:
                 ErrorCode.UNSUPPORTED_CAPABILITY,
                 f"this CLI binary is not the qualified {VERSION} build",
             )
+        return digest
 
     def _command(
         self,
@@ -500,4 +547,5 @@ class ClaudeCodeProvider:
                 errors.cancel()
                 await tree.terminate()  # `StopUnconfirmed` must reach the dispatcher as itself.
                 await asyncio.gather(errors, return_exceptions=True)
+                await confirm_gone(Path(directory).name)
         return output.decode("utf-8", errors="replace")

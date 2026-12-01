@@ -5,8 +5,10 @@ Nothing here runs unless `plan` or `execute` is called, and nothing is retried a
 """
 
 import asyncio
+import hashlib
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import datetime
 from enum import StrEnum
 
 from karusu.domain import (
@@ -28,7 +30,7 @@ from karusu.domain import (
     TransitionError,
     ValidationError,
 )
-from karusu.domain.common import require_text
+from karusu.domain.common import require_text, utc_now
 from karusu.providers import (
     AuthState,
     Availability,
@@ -49,6 +51,47 @@ DEFAULT_TIMEOUT_SECONDS = 600.0
 MAX_TIMEOUT_SECONDS = 3600.0
 MAX_EVENTS = 5000
 MAX_TEXT_CHARS = 64_000
+
+
+# From the decision to stop until the processes are confirmed gone.
+CLEANUP_LIMIT_SECONDS = 3.0
+# What an adapter may report about a run. Anything else is dropped.
+OBSERVED_KEYS = (
+    "reason",
+    "provider_name",
+    "model",
+    "cli_version",
+    "binary_sha256",
+    "config_sha256",
+    "reply_bytes",
+    "reply_shape",
+)
+
+
+def digest(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8", errors="replace")).hexdigest()
+
+
+@dataclass(frozen=True, kw_only=True)
+class Confirmation:
+    """A person's decision to send exactly one request, with what they were told."""
+
+    request_sha256: str
+    disclosure_sha256: str
+    confirmed_at: datetime = field(default_factory=utc_now)
+    mode: str = "per_request"
+
+    @classmethod
+    def of(cls, request: str, disclosure: str) -> "Confirmation":
+        return cls(request_sha256=digest(request), disclosure_sha256=digest(disclosure))
+
+    def record(self) -> dict[str, str]:
+        return {
+            "confirmation": self.mode,
+            "confirmed_at": self.confirmed_at.isoformat(),
+            "disclosure_sha256": self.disclosure_sha256,
+            "request_sha256": self.request_sha256,
+        }
 
 
 class StreamEventKind(StrEnum):
@@ -97,6 +140,7 @@ class Dispatcher:
         poll_seconds: float = 0.1,
         status_timeout_seconds: float = 10.0,
         stop_grace_seconds: float = 5.0,
+        cleanup_limit_seconds: float = CLEANUP_LIMIT_SECONDS,
     ) -> None:
         self._store = store
         self._providers: dict[str, Provider] = {}
@@ -106,6 +150,8 @@ class Dispatcher:
             self._providers[provider.provider_id] = provider
         self._limits = limits or ContextLimits()
         self._poll = poll_seconds
+        self._cleanup_limit = cleanup_limit_seconds
+        self._cleanup_failed = False  # Sticky for as long as this dispatcher lives.
         self._status_timeout = status_timeout_seconds
         self._grace = stop_grace_seconds
 
@@ -119,6 +165,11 @@ class Dispatcher:
             ]
         )
 
+    @property
+    def cleanup_blocked(self) -> bool:
+        """Whether an unconfirmed cleanup forbids further runs that need confirmation."""
+        return self._cleanup_failed or bool(self._store.unconfirmed_cleanups())
+
     async def plan(
         self,
         session_id: str,
@@ -131,6 +182,7 @@ class Dispatcher:
         timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
         on_event: EventHandler | None = None,
         cancel: asyncio.Event | None = None,
+        confirmation: Confirmation | None = None,
     ) -> RunResult:
         """One read-only planning turn."""
         require_text(instruction, "instruction", MAX_MESSAGE_CHARS)
@@ -145,6 +197,7 @@ class Dispatcher:
             timeout_seconds,
             on_event,
             cancel,
+            confirmation,
         )
 
     async def execute(
@@ -185,12 +238,22 @@ class Dispatcher:
         timeout_seconds: float,
         on_event: EventHandler | None,
         cancel: asyncio.Event | None,
+        confirmation: Confirmation | None = None,
     ) -> RunResult:
         if not 0 < timeout_seconds <= MAX_TIMEOUT_SECONDS:
             raise ValidationError(f"timeout must be above 0 and at most {MAX_TIMEOUT_SECONDS}s")
         provider = self._providers.get(provider_id)
         if provider is None:
             raise ProviderError(ErrorCode.UNAVAILABLE, "provider is not registered")
+        authorized: dict[str, str] = {}
+        if kind is SessionKind.PLANNING and getattr(provider, "requires_confirmation", False):
+            if self.cleanup_blocked:
+                raise ProviderError(
+                    ErrorCode.UNAVAILABLE, "an earlier cleanup was not confirmed; run blocked"
+                )
+            if confirmation is None or confirmation.request_sha256 != digest(instruction or ""):
+                raise AuthorizationError("this request has not been confirmed by a person")
+            authorized = confirmation.record()
         status = await self._status(provider)
         self._require_usable(status, kind, continue_session)
         if cancel is not None and cancel.is_set():
@@ -239,6 +302,7 @@ class Dispatcher:
                 actor,
                 context_bytes=size,
                 continuation=continue_session,
+                annotations=authorized,
             )
         return await self._drive(provider, request, run, on_event, cancel)
 
@@ -332,6 +396,7 @@ class Dispatcher:
         loop = asyncio.get_running_loop()
         deadline = loop.time() + request.timeout_seconds
         sequence = 0
+        started = loop.time()
         denied: list[str] = []
         stream = pending = outcome = status = error = None
 
@@ -395,26 +460,23 @@ class Dispatcher:
                 )
         except BaseException as interrupted:
             # The caller cancelled the task, or its event handler or the store failed.
-            if await self._stop(stream, pending) and self._is_open(run.id):
-                cancelled = isinstance(interrupted, asyncio.CancelledError)
-                self._store.finish_run(
-                    run.id, RunStatus.CANCELLED if cancelled else RunStatus.INTERRUPTED
-                )
+            decided = loop.time()
+            stopped = await self._stop(stream, pending)
+            cancelled = isinstance(interrupted, asyncio.CancelledError)
+            ending = RunStatus.CANCELLED if cancelled else RunStatus.INTERRUPTED
+            self._record(provider, request, run, ending, started, decided, stopped)
             raise
 
+        decided = loop.time()
         stopped = await self._stop(stream, pending)
-        if stopped and self._is_open(run.id):
-            try:
-                self._store.finish_run(
-                    run.id,
-                    status,
-                    error=error,
-                    external_session_id=outcome.external_session_id if outcome else None,
-                    usage=outcome.usage if outcome else None,
-                )
-            except ConflictError:  # The provider handed back another session's identifier.
-                status, error, outcome = RunStatus.FAILED, ErrorCode.PROTOCOL_ERROR, None
-                self._store.finish_run(run.id, status, error=error)
+        recorded = self._record(
+            provider, request, run, status, started, decided, stopped, error, outcome
+        )
+        if recorded is None:  # Cleanup unconfirmed: never a completion or a cancellation.
+            status, error, outcome = RunStatus.FAILED, ErrorCode.PROVIDER_FAILURE, None
+            stopped = False
+        else:
+            status, error, outcome = recorded
         emit(StreamEventKind.FINISHED, status=status)
         text = outcome.text if outcome else ""
         return RunResult(
@@ -426,6 +488,57 @@ class Dispatcher:
             denied_tools=tuple(denied),
             provider_stopped=stopped,
         )
+
+    def _record(
+        self,
+        provider: Provider,
+        request: RunRequest,
+        run: ProviderRun,
+        status: RunStatus,
+        started: float,
+        decided: float,
+        stopped: bool,
+        error: ErrorCode | None = None,
+        outcome: ProviderOutcome | None = None,
+    ) -> tuple[RunStatus, ErrorCode | None, ProviderOutcome | None] | None:
+        """Record how a run ended. None means cleanup was not confirmed in time."""
+        now = asyncio.get_running_loop().time()
+        observed = request.observed
+        # The adapter times its own stop; the longer of the two measurements counts.
+        cleanup_ms = max(int((now - decided) * 1000), int(observed.get("cleanup_ms", 0)))
+        confirmed = stopped and cleanup_ms <= self._cleanup_limit * 1000
+        facts: dict[str, str | int] = {
+            key: value[:200] if isinstance(value, str) else value
+            for key, value in observed.items()
+            if key in OBSERVED_KEYS
+        }
+        facts["duration_ms"] = int((now - started) * 1000)
+        facts["cleanup_ms"] = cleanup_ms
+        facts["cleanup"] = "confirmed" if confirmed else "unconfirmed"
+        if status is RunStatus.FAILED:
+            facts.setdefault("reason", error.value if error else status.value)
+        else:
+            facts["reason"] = status.value
+        if not confirmed:
+            if getattr(provider, "requires_confirmation", False):
+                self._cleanup_failed = True
+            self._store.record_unconfirmed_cleanup(run.id, facts)
+            return None
+        if self._is_open(run.id):
+            try:
+                self._store.finish_run(
+                    run.id,
+                    status,
+                    error=error,
+                    external_session_id=outcome.external_session_id if outcome else None,
+                    usage=outcome.usage if outcome else None,
+                    facts=facts,
+                )
+            except ConflictError:  # The provider handed back another session's identifier.
+                status, error, outcome = RunStatus.FAILED, ErrorCode.PROTOCOL_ERROR, None
+                facts["reason"] = error.value
+                self._store.finish_run(run.id, status, error=error, facts=facts)
+        return status, error, outcome
 
     def _is_open(self, run_id: str) -> bool:
         return self._store.get_run(run_id).status is RunStatus.RUNNING

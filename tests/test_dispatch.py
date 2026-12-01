@@ -474,8 +474,10 @@ def test_unconfirmed_stop_blocks_further_dispatch(store: WorkspaceStore) -> None
     provider = StubbornProvider()
     runner = dispatcher(store, provider, stop_grace_seconds=0.02)
     result = bounded(runner.execute(session.id, "fake", actor=AGENT, timeout_seconds=0.02))
-    assert (result.status, result.provider_stopped) == (RunStatus.TIMED_OUT, False)
+    # An unconfirmed stop is never reported as a normal ending (KARUSU-010-R3).
+    assert (result.status, result.provider_stopped) == (RunStatus.FAILED, False)
     assert result.run.status is RunStatus.RUNNING
+    assert store.unconfirmed_cleanups() == (result.run.id,)
     with pytest.raises(TransitionError, match="unfinished"):
         execute(store, FakeProvider(), session)
     with pytest.raises(TransitionError, match="unfinished"):

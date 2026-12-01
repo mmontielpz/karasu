@@ -41,9 +41,11 @@ Panes
   Tab and Shift+Tab move between controls.
 
 Planning
-  Ctrl+S send       Ctrl+N propose a mission
-  Ctrl+R add a requirement or decision
-  Ctrl+T stop a reply  Ctrl+O choose the planner and check it
+  Enter send        Ctrl+J new line (Shift+Enter where the terminal reports it)
+  Esc cancel the running request          Ctrl+S also sends
+  Ctrl+N propose a mission   Ctrl+R add a requirement or decision
+  Ctrl+T stop or abandon     Ctrl+O choose the planner and check it
+  Tab to a plan section, Enter opens it
 
 Execution (when focus is in the pane; only possible actions are listed below)
   s submit     a authorize     r run          x stop run
@@ -87,6 +89,8 @@ class WorkspaceApp(App[None]):
         Binding("f7", "pane('workspace')", "Workspace", priority=True, show=False),
         Binding("f8", "pane('environment')", "Environment", priority=True, show=False),
         Binding("ctrl+q", "quit", "Quit", priority=True),
+        # Not priority: an open dialog takes Escape first.
+        Binding("escape", "cancel_planning", "Cancel", show=False),
     ]
 
     def __init__(self, controller: WorkspaceController) -> None:
@@ -206,6 +210,7 @@ class WorkspaceApp(App[None]):
         if self._started and preferences.pane != name and self.panes[name].display:
             preferences.pane = name
             self.controller.save_preferences()
+            self._schedule_refresh()
 
     def _choose(self, *, layout: str | None = None, pane: str | None = None) -> None:
         if len(self.screen_stack) > 1:  # A dialog is open; finish it first.
@@ -214,6 +219,7 @@ class WorkspaceApp(App[None]):
         preferences.layout = layout or preferences.layout
         preferences.pane = pane or preferences.pane
         self.controller.save_preferences()
+        self._refresh()  # What a pane shows may depend on which one is chosen.
         self.apply_layout(focus=True)
 
     def action_layout(self, layout: str) -> None:
@@ -232,6 +238,11 @@ class WorkspaceApp(App[None]):
 
     def action_pane(self, name: str) -> None:
         self._choose(pane=name)
+
+    def action_cancel_planning(self) -> None:
+        """Cancel the running planning request. With none running, Escape does nothing."""
+        if len(self.screen_stack) == 1:
+            self.controller.stop_planning()
 
     def action_help(self) -> None:
         if len(self.screen_stack) == 1:

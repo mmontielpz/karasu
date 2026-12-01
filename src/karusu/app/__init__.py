@@ -7,6 +7,7 @@ from karusu.app.controller import EXPECTED_ERRORS, ExecutionView, WorkspaceContr
 from karusu.app.location import LAYOUTS, PANES, Preferences, WorkspaceError
 from karusu.app.providers import ProviderReport
 from karusu.app.status import Action, Condition, MissionSituation
+from karusu.app.timeline import Entry
 from karusu.environment import EnvironmentReport, Fact
 from karusu.providers.simulated import Scenario
 from karusu.repository import (
@@ -24,6 +25,7 @@ __all__ = [
     "Action",
     "Change",
     "Condition",
+    "Entry",
     "EnvironmentReport",
     "ExecutionView",
     "Fact",

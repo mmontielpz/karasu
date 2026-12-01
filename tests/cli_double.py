@@ -175,9 +175,10 @@ class DoubleProvider(ClaudeCodeProvider):
         self._double = double.path.resolve()
         super().__init__(executable, **{"enabled": True} | options)
 
-    def _identify(self, executable: Path) -> None:
+    def _identify(self, executable: Path) -> str:
         if executable != self._double:
             raise ProviderError(ErrorCode.UNSUPPORTED_CAPABILITY, "not this test's double")
+        return "test-double"
 
     def _command(self, executable: Path, arguments: list[str], environment: Any, **_: Any) -> list:
         return [str(executable), *arguments]

@@ -38,12 +38,12 @@ Live planning is off by default and not yet validated in the product.
 1. Start `karusu --live-planning`, go to Planning and press `Ctrl+O` to choose Claude Code.
    This checks readiness without a model request. The executable and the sign-in directory
    must be outside the repository.
-2. Write the request, press `Ctrl+S`, read the confirmation and confirm. Sent through the
+2. Write the request, press `Enter` (`Ctrl+J` adds a line), read the confirmation and confirm. Sent through the
    CLI's own subscription sign-in: your text, a fixed reply-format instruction added by
    KARUSU, and the instructions and context the CLI adds itself, which KARUSU does not see or
    control in full. KARUSU attaches no file, record or earlier message, and the repository is
    not mounted in the sandbox. The CLI may retry a request.
-3. `Ctrl+T` cancels. A valid plan is shown and saved; anything else saves nothing and says
+3. `Esc` or `Ctrl+T` cancels. A valid plan is shown and saved; anything else saves nothing and says
    why. Saved plans return when the workspace is reopened.
 
 ## Operating limits
@@ -51,6 +51,13 @@ Live planning is off by default and not yet validated in the product.
 - One request at a time, 120 seconds. Each request stands alone: earlier messages and
   records are not sent.
 - Uses your subscription. No monetary or usage cap is guaranteed.
+- One reply only: at most 10 steps and 5 risks, each one line of at most 240 characters. A
+  reply outside these bounds, or one the CLI tries to continue, is rejected whole; its text
+  is not kept, only the reason and size.
+- `Esc` cancels. Every request stays in the conversation with its outcome, duration and
+  cleanup state, also after reopening without the live option.
+- If cleanup cannot be confirmed, live requests are blocked. Check your processes, abandon
+  the request with `Ctrl+T`, then restart KARUSU.
 - Everything you type in a live request reaches the provider.
 - A plan is unverified model output.
 - Needs `/usr/bin/bwrap` with unprivileged user namespaces and `/usr/bin/python3`.

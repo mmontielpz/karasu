@@ -32,6 +32,7 @@ and the findings N1–N5 in the [backlog](#backlog) remain open.
 
 | Mission | Scope | Status |
 | --- | --- | --- |
+| KARUSU-010-R3 | Reliability, observability and minimum Developer Experience for live planning, in an isolated clone | Authorized 2026-12-01 UTC; offline only; acceptance pending |
 | KARUSU-010, live planning | The qualified planner in the workspace ([ADR-004](architecture/ADR-004-CLAUDE-CODE-PLANNING.md#amendment-karusu-010-live-planning)) | Authorized 2026-12-01 UTC; live product validation and owner acceptance pending |
 
 ## Adoption milestones
@@ -92,7 +93,8 @@ production certification.
 
 ### Milestone D: Professional Open Source Publication
 
-Triggered by the owner's acceptance of the Operational MVP (Milestone A). It reuses the
+Scheduled after the owner's acceptance of the Operational MVP (Milestone A) **and** the
+initial TAKO pilot (Milestone B), by owner decision of 2026-12-01 UTC. It reuses the
 publication practices of AI-SDLC Lite and TAKO and covers the website, branding,
 documentation, licensing, repository governance, distribution and an experimental release.
 Nothing of it is started or authorized; B-35 and the pending license, artwork and history
@@ -186,6 +188,7 @@ A credential proxy was proposed as a hardening item and is **rejected** by the C
 decision. New: B-44, validate the product's live planning path; B-45, structured storage of
 the model and version behind a reply. The review in KARUSU-010-R1 added B-46 to B-50, none
 of them a blocker for live validation, and B-51 records the publication milestone.
+The live validation of KARUSU-010 ended PARTIAL; R3 does not change that record.
 KARUSU-010-R2 resolved B-47 and deferred B-45, B-46, B-49 and B-50. B-48 remains an explicit
 residual risk: KARUSU claims no protection against a malicious process of the same user.
 
@@ -254,7 +257,52 @@ residual risk: KARUSU claims no protection against a malicious process of the sa
 | B-48 | F | T | Bind the verified digest to the executed file (same-user replacement between check and launch) | static, R1 |
 | B-49 | D | T | An unfinished live reply is visible only while the live planner is chosen | static, R1 |
 | B-50 | F | L | Binary digest is computed on the interface loop at start-up with --live-planning | static, R1 |
-| B-51 | P | L | Milestone D: Professional Open Source Publication, after Operational MVP acceptance | owner, R1 |
+| B-51 | P | L | Milestone D: Professional Open Source Publication, after Operational MVP acceptance and the initial TAKO pilot | owner, R1, R3 |
+| B-52 | D | A | Live reply past the output limit gave no plan: bounds and no continuation, offline only; live behaviour unconfirmed | live validation, R3 |
+| B-53 | D | A | Cleanup timing unrecorded: now recorded and independently checked, offline only | live validation, R3 |
+| B-54 | P | T | Cache token figures are not stored, so recorded usage is incomplete | live validation |
+| B-55 | P | L | Session-scoped, revocable consent for bounded planning; per-request confirmation until separately approved | owner, deferred |
+| B-56 | F | T | Confirmation needs scrolling at 80x24; the activity pane is unreachable there while a mission is selected; status line repeats the card | R3 captures |
+| B-57 | H | T | Shift+Enter reaches the application on real terminals (only headless tested; Ctrl+J works) | R3 |
+
+### Developer Experience backlog
+
+Owner observations of 2026-12-01 UTC (O-n) and the R3 brief. State is offline only.
+
+| ID | Observation | State after R3 |
+| --- | --- | --- |
+| DX-01 | Enter sends (O-1) | Done |
+| DX-02 | Multiline with a terminal-compatible fallback (O-1) | Done: Ctrl+J; Shift+Enter B-57 |
+| DX-03 | Esc cancels (O-2) | Done |
+| DX-04 | Simpler provider activation (O-3) | Partial: state and next action shown; flag and Ctrl+O remain |
+| DX-05 | Session consent (O-3) | Deferred, B-55 |
+| DX-06 | Conversation-first (O-4) | Partial: one timeline |
+| DX-07 | Compact visual plans, inspired by GitHub Copilot, Antigravity and TAKO (O-5) | Minimum done: cards; visual design later |
+| DX-08 | Expandable steps, risks, constraints, acceptance criteria (O-6) | Done, for what the reply supplies |
+| DX-09 | Approve and execute from the plan (O-7) | Later, with the write path |
+| DX-10 | Dynamic left activity pane (O-8) | Planning done; execution later |
+| DX-11 | Progress, scope, results, evidence (O-9) | Planning state and records; no invented progress |
+| DX-12 | Compact, recognizable, responsive raven (O-10) | Visual iteration |
+| DX-13 | Animated KARUSU Wings activity symbol (O-11) | Visual iteration |
+| DX-14 | Less text, progressive disclosure (O-12) | Partial |
+| DX-15 | Clear failure, cancellation, recovery states (O-13) | Done for planning |
+| DX-16 | Duration and cleanup status (O-14) | Done |
+| DX-17 | Persisted request history (O-15) | Done |
+| DX-18 | Consistent provider name and provenance (O-16) | Done for new runs; older runs record less |
+| DX-19 | Conversation, planning, execution visibly separate | Partial: labelled |
+| DX-20 | Propose from a reply, real streaming (B-22) | Later |
+
+### Visual identity backlog (not implemented)
+
+| ID | Requirement |
+| --- | --- |
+| VIS-01 | Compact, recognizable raven mascot |
+| VIS-02 | Responsive size from terminal cell proportions |
+| VIS-03 | Original raven silhouette and Obsidian Rose identity; the owner's reference is the authority |
+| VIS-04 | KARUSU Wings as the distinctive activity symbol |
+| VIS-05 | Pixel-art wing animation tied to actual runtime activity |
+| VIS-06 | Unicode or ASCII fallback |
+| VIS-07 | One identity across CLI, TUI, GitHub and website |
 
 Audit findings not carried as entries: F-07 (verifier unused) is addressed offline by slice
 1; F-09 (documents in conflict with the accepted direction) is the subject of the strategy

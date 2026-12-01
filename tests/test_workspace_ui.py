@@ -568,7 +568,7 @@ def test_planning_actions_follow_the_reply(studio: Studio) -> None:
         await session.press("ctrl+s")
         await session.until(lambda: studio.provider.requests)
         assert "ctrl+t" in session.offered() and "ctrl+s" not in session.offered()
-        assert "Receiving" in session.text("#planning-status", "planning")
+        assert "Esc cancels" in session.text("#planning-status", "planning")
         await session.type("next")
         await session.press("ctrl+s")
         assert session.find("#message").text == "next"  # Kept, not lost.
