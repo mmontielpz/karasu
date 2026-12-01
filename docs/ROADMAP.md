@@ -80,7 +80,7 @@ criteria. One successful governed live Claude Code mission in a disposable repos
 - persisted results and evidence;
 - safe process cancellation and recovery;
 - an explicit provider commit policy;
-- minimum sufficient [resource management](#intelligent-resource-management);
+- minimum sufficient [resource management](#invisible-intelligence-management);
 - no unresolved critical live-execution blocker.
 
 ### Milestone B: TAKO early adoption
@@ -167,7 +167,7 @@ Across A to D:
 
 - **Continuity (B-61):** the repository and recorded state are enough to resume with another
   provider. No chat history or provider session is required.
-- **Context, tokens and quota:** [Intelligent Resource Management](#intelligent-resource-management).
+- **Context, tokens and quota:** [Invisible Intelligence Management](#invisible-intelligence-management).
 - **Switching and fallback:** only a person's choice, or a fallback to a provider they
   authorized beforehand. Authorization, consent and qualification never carry from one
   provider to another, and each provider gets its own disclosure before anything is sent.
@@ -178,9 +178,10 @@ Owner decision of 2026-12-01: C precedes governed write execution (stage 4) and 
 Operational MVP. This is an order of work; Milestone A's mission itself still uses Claude
 Code. Each step needs its own authorization.
 
-### Intelligent Resource Management
+### Invisible Intelligence Management
 
-Owner direction of 2026-12-01 UTC, informed by Claude Code's usage reports. **The person
+Owner direction of 2026-12-01 UTC (resource management), informed by Claude Code's usage reports
+([ADR-009](architecture/ADR-009-PROVIDER-AGNOSTIC-RESOURCE-MANAGEMENT.md)). **The person
 manages no `/clear`, context window, token budget, provider command or session transition.**
 The conversation they see is continuous; provider sessions are internal and replaceable. This
 is a target: today each request stands alone (B-46).
@@ -391,6 +392,7 @@ residual risk: KARUSU claims no protection against a malicious process of the sa
 | B-60 | P | L | AI-SDLC Lite dev2 with external engineering providers: one disposable-repository run each, Codex PASS, AGY PARTIAL (paid-credit control unverified). Open: KARUSU itself, interactive use, reverse handoff ([results](handoff/ENGINEERING-PROVIDERS.md)) | owner; qualification 2026-12-01 |
 | B-61 | P | L | Portable mission state, repository-first handoff and provider switching and authorized fallback without losing context. Builds on ADR-002 records, B-33, B-46 and [handoffs](handoff/) or pull requests; mission records are local today | owner 2026-12-01 |
 | B-62 | P | L | Provider usage and quota telemetry through supported native interfaces: session and weekly quota, reset times, usage credits, spending preferences. Availability per provider UNKNOWN | owner 2026-12-01 |
+| B-63 | P | T | Before publication: private security reporting channel, conduct contact and Python dependency vulnerability audit | [readiness](engineering/OSS_READINESS.md) |
 
 ### Developer Experience backlog
 

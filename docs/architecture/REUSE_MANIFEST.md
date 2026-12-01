@@ -3,7 +3,8 @@
 Provenance record for any code, asset or substantial design taken from outside this
 repository. **No external code has been copied.** Owner-supplied artwork was imported (R-005).
 One process description is adapted (R-001), one design influence is accepted for internal
-development (R-002), and one visual technique was suggested by the owner (R-004). Inspection
+development (R-002), one visual technique was suggested by the owner (R-004), and the website follows the
+AI-SDLC Lite approach (R-006). Inspection
 findings are in the
 [reuse assessment](REUSE_ASSESSMENT.md). Dependencies are tracked in `uv.lock`, and artwork in
 the [asset provenance](../product/ASSET_PROVENANCE.md).
@@ -43,6 +44,7 @@ Pattern adaptation also gets an entry. It must be written fresh, without copying
 | R-003 | Claude Code CLI 2.1.332 help and `code.claude.com/docs`, read 2026-11-29 | Anthropic; documentation and product terms apply | Interface facts only (flags, message shapes); no code or documentation text copied; fixtures hand-written | `src/karusu/providers/claude_code/`; `tests/test_claude_code.py`, `cli_double.py` | KARUSU-006 brief: implement from verified public CLI behavior. |
 | R-004 | TAKO, as described in the KARUSU-007 brief; no revision, since no TAKO file was opened for it | TAKO Apache-2.0 | Concept only: mascots defined as pixel grids; no source text or artwork | `src/karusu/design/`; `tests/test_design.py` | KARUSU-007 brief, 2026-11-30: conceptual inspiration only. |
 | R-005 | `karusu-branding-v1.zip`, SHA-256 `2c3b3ac1…8ae59` (files in the asset provenance) | Reference images generated with ChatGPT ImageGen in owner-directed sessions (owner statement, KARUSU-008); copyright holder and license **undetermined** | Copied verbatim and cropped; raven grids adapted | `assets/canonical/`, `src/karusu/design/`; `tests/test_canonical_assets.py`, `test_design.py` | KARUSU-007A brief, 2026-11-30: local integration. Distribution and publication **not** authorized. |
+| R-006 | `mmontielpz/ai-sdlc-lite` website at `5581593` (owner's repository): `website/package.json`, `astro.config.mjs`, `src/content.config.ts` | Owner's project; its terms apply | Approach and pinned versions reused (Astro, Starlight); files written for KARUSU, standard framework boilerplate alike; no artwork, content or components copied | `website/`; `website/tests/static.test.mjs` | KARUSU-PROFESSIONAL-FOUNDATION-001 Gate 1, 2026-12-01: reuse the established website approach. |
 
 ### R-001 notes
 

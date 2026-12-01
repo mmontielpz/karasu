@@ -4,13 +4,16 @@
 
 **Your Agentic Development Workspace.**
 
+Focus on what to build. KARUSU handles how.
+
 KARUSU is an **Intelligent Engineering Workspace**: open-source and local-first by intent,
 built for efficient, governed engineering with minimal cognitive load. The goal is maximum
 reliable autonomy with minimum necessary intervention.
 
-The immediate MVP uses **Claude Code only**. Other providers come later, on the way to
-Provider-Agnostic engineering, reached progressively
-([product vision](docs/product/PRODUCT_VISION.md)).
+The architecture is **Provider-Agnostic** by direction, reached progressively. Today the only
+live provider is Claude Code, for planning; a Codex adapter comes before write execution and
+the Operational MVP ([roadmap](docs/ROADMAP.md),
+[product vision](docs/product/PRODUCT_VISION.md)).
 
 > **Status: pre-alpha.** Execution is **simulated** and your repository is only read. Planning
 > is simulated by default. A **live Claude Code planner without tools** is **disabled unless
@@ -93,7 +96,11 @@ uv run ruff format --check .
 | [ADR-006](docs/architecture/ADR-006-CANONICAL-BRANDING.md) | Canonical artwork and state mapping |
 | [ADR-007](docs/architecture/ADR-007-WORKSPACE.md) | The interactive workspace |
 | [ADR-008](docs/architecture/ADR-008-GOVERNED-ATTEMPT.md) | Attempts verified by AI-SDLC Lite |
+| [ADR-009](docs/architecture/ADR-009-PROVIDER-AGNOSTIC-RESOURCE-MANAGEMENT.md) | Provider-Agnostic direction and resource management |
 | [Reuse assessment](docs/architecture/REUSE_ASSESSMENT.md) | What earlier implementations offer |
 | [Reuse manifest](docs/architecture/REUSE_MANIFEST.md) | Where external code may come from |
 | [Roadmap](docs/ROADMAP.md) | What happens next |
 | [AGENTS.md](AGENTS.md) | Rules for contributors and coding agents |
+| [Readiness](docs/engineering/OSS_READINESS.md) | Open-source readiness and publication blockers |
+| [Contributing](CONTRIBUTING.md), [security](SECURITY.md) | Set-up, rules and security limits |
+| [Website preview](website/README.md) | Undeployed Astro/Starlight preview |

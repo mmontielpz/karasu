@@ -28,9 +28,10 @@ This page describes direction. What exists today is stated in the
 4. **Provider-Agnostic engineering**, reached progressively. Mission state and handoffs stay
    portable. Agents that *build* KARUSU and providers KARUSU *orchestrates* are qualified
    separately.
-5. **Managed resources.** KARUSU progressively handles context, sessions, tokens and quota
-   within authorized boundaries, so people need no provider commands
-   ([resource management](../ROADMAP.md#intelligent-resource-management)).
+5. **Invisible Intelligence Management.** KARUSU progressively handles context, sessions,
+   tokens and quota within authorized boundaries, so people need no provider commands
+   ([roadmap](../ROADMAP.md#invisible-intelligence-management),
+   [ADR-009](../architecture/ADR-009-PROVIDER-AGNOSTIC-RESOURCE-MANAGEMENT.md)).
 
 KARUSU evolves through real product development and observed developer experience needs. Real
 engineering work is the source of priorities: observations, quality outcomes, resource usage,
