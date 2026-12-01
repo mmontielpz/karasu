@@ -6,6 +6,9 @@ those tools manage. Decisions are in
 
 ## Compatibility
 
+This table covers **runtime providers** that KARUSU orchestrates. Agents used to build KARUSU
+are a [separate qualification](../ROADMAP.md#engineering-continuity-priority-owner-2026-12-01).
+
 | Provider | Use | Qualified build | State |
 | --- | --- | --- | --- |
 | Claude Code | Planning, without tools | `2.1.333`, Linux x86-64, binary SHA-256 `d8b4eb85b7df544a72d690779048ec5eff60c1475f00cdd4f73d0c473634967b` | Qualified in an external harness; narrowly validated in the product (KARUSU-010) |

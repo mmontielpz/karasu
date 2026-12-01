@@ -19,8 +19,8 @@ are authoritative if they differ from this page.
   are on `main`.
 - Branches `preserve/main-115f992`, `preserve/karusu-010`, `work/ci-001`,
   `work/karusu-010-closure` and `work/product-requirements-001` are all contained in `main`.
-  Retained; deletion needs authorization. This page is on
-  `work/professional-foundation-handoff`, unmerged.
+  Retained; deletion needs authorization. This page and the roadmap
+  updates are on `work/professional-foundation-handoff`, unmerged.
 
 | Local clone (owner's machine) | State | Remote |
 | --- | --- | --- |
@@ -39,10 +39,16 @@ from a fresh checkout of `main`.
   [workspace requirements](../product/WORKSPACE_REQUIREMENTS.md).
 - [Roadmap](../ROADMAP.md): approved stage order, milestones A to D, deviations, backlog.
 - Owner direction: conversation-first requirements DX-21 to DX-30. Not authorized.
+- **In this mission's scope** (owner, 2026-12-01): the
+  [continuity priority](../ROADMAP.md#engineering-continuity-priority-owner-2026-12-01),
+  Provider-Agnostic terminology and
+  [resource management](../ROADMAP.md#intelligent-resource-management) updates, drafted on
+  this branch and unaccepted. ADR-001 keeps its original wording. External provider
+  qualification (B-60) may precede this mission.
 - Current capability: [README](../../README.md), [providers](../product/PROVIDERS.md).
 
-Stale on `main`, worth correcting early: the roadmap's *Current* table still shows the
-requirements task as pending (it is accepted); *Owner decisions pending* lists some items since
+Stale on `main`, worth correcting early (the *Current* table is corrected on this branch):
+*Owner decisions pending* lists some items since
 decided (a live qualification, pushes, CI); the older *Proposed sequence* sits beside the newer
 approved direction; `--live-planning` help text still says "not yet validated".
 

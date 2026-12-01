@@ -9,7 +9,8 @@ built for efficient, governed engineering with minimal cognitive load. The goal 
 reliable autonomy with minimum necessary intervention.
 
 The immediate MVP uses **Claude Code only**. Other providers come later, on the way to
-progressive provider independence ([product vision](docs/product/PRODUCT_VISION.md)).
+Provider-Agnostic engineering, reached progressively
+([product vision](docs/product/PRODUCT_VISION.md)).
 
 > **Status: pre-alpha.** Execution is **simulated** and your repository is only read. Planning
 > is simulated by default. A **live Claude Code planner without tools** is **disabled unless
