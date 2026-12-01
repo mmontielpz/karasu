@@ -39,8 +39,7 @@ once, not reliably. AGY also loaded an unrelated rule file from a user-level plu
    uncommitted work. Run `uv sync --locked` yourself (whether it works inside either sandbox
    is UNKNOWN).
 2. Install and check the Skill: `ai-sdlc init --repo . --apply`, then
-   `ai-sdlc init --repo . --check`; add `.agents/` to `.git/info/exclude`. This replaces the
-   `--target claude-code` check in AGENTS.md for these providers.
+   `ai-sdlc init --repo . --check`; add `.agents/` to `.git/info/exclude`.
 3. Capture `ai-sdlc baseline` into a new directory outside every work tree (`$OUT`).
 4. Write the task brief. Commit, push and merge stay unauthorized unless it says otherwise.
 
