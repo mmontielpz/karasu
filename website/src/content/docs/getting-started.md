@@ -3,12 +3,17 @@ title: Getting started
 description: Run the pre-alpha from a source checkout.
 ---
 
-You need access to the private source repository, Python 3.11 or newer and
-[uv](https://docs.astral.sh/uv/). There is no package or release.
+You need Linux, Python 3.11 or newer and [uv](https://docs.astral.sh/uv/). KARUSU is
+experimental and installed from source; there is no PyPI package.
 
 ```sh
+git clone https://github.com/mmontielpz/karusu.git && cd karusu
 uv sync --locked
 uv run karusu
 ```
 
 Execution is simulated and your repository is only read.
+
+Report problems through
+[issues](https://github.com/mmontielpz/karusu/issues), and vulnerabilities
+[privately](https://github.com/mmontielpz/karusu/blob/main/SECURITY.md).

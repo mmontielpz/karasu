@@ -1,7 +1,10 @@
 name: CI
 
+# Pull requests from forks run these jobs with a read-only token and no secrets.
 on:
   push:
+    branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -45,6 +48,30 @@ jobs:
           print(counts)
           sys.exit(counts["skipped"] != "0" or counts["tests"] == "0")
           PY
+
+  package:
+    # Builds the distributions and installs the wheel into a clean environment.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: pipx install uv==0.13.10
+      - run: uv build -o dist
+      - name: Licence files travel with both distributions
+        run: |
+          python3 - <<'PY'
+          import glob, tarfile, zipfile
+          wheel = zipfile.ZipFile(glob.glob("dist/*.whl")[0]).namelist()
+          sdist = tarfile.open(glob.glob("dist/*.tar.gz")[0]).getnames()
+          for name in ("LICENSE", "NOTICE", "BRANDING.md"):
+              assert any(item.endswith("/licenses/" + name) for item in wheel), name
+              assert any(item.endswith("/" + name) for item in sdist), name
+          PY
+      - run: uv venv --python 3.12 /tmp/clean
+      - run: uv pip install --python /tmp/clean/bin/python dist/*.whl
+      - run: /tmp/clean/bin/karusu --version
 
   website:
     # The undeployed preview in website/. Builds and checks only; nothing is uploaded.

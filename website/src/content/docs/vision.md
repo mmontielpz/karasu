@@ -4,7 +4,7 @@ description: Product direction and autonomy targets. Objectives, not current cap
 ---
 
 :::note
-This page describes direction. See [Status](/status/) for what exists.
+This page describes direction. See [Status](../status/) for what exists.
 :::
 
 ## Principles

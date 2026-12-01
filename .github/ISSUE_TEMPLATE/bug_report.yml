@@ -1,0 +1,16 @@
+name: Bug report
+description: Something behaves differently from the documentation.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Do not report vulnerabilities here; see SECURITY.md. Remove secrets and personal data.
+  - type: input
+    attributes: { label: Version or commit }
+    validations: { required: true }
+  - type: input
+    attributes: { label: "Operating system, Python and terminal" }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: "Steps, expected result and actual result" }
+    validations: { required: true }

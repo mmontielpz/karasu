@@ -1,9 +1,16 @@
 import { defineConfig, passthroughImageService } from 'astro/config';
 import starlight from '@astrojs/starlight';
 
-// A local preview. No site address, analytics, external font or deployment is configured:
-// publication is Milestone D in docs/ROADMAP.md and needs the owner's authorization.
+// GitHub Pages project site. Deploying is manual and needs the owner's authorization
+// (docs/engineering/PUBLICATION.md). No analytics or external font. Pages ask not to be
+// indexed unless the deployment workflow sets KARUSU_PUBLISH.
+const site = 'https://mmontielpz.github.io';
+const base = '/karusu';
+const card = `${site}${base}/brand/social-preview.png`;
+
 export default defineConfig({
+  site,
+  base,
   trailingSlash: 'always',
   image: { service: passthroughImageService() },
   // Styles travel inside each page.
@@ -11,9 +18,15 @@ export default defineConfig({
   integrations: [
     starlight({
       title: '< KARUSU >',
-      description: 'Your Agentic Development Workspace. Pre-alpha preview.',
+      description: 'Your Agentic Development Workspace. Experimental, pre-alpha.',
       favicon: '/brand/favicon.svg',
-      head: [{ tag: 'meta', attrs: { name: 'robots', content: 'noindex, nofollow' } }],
+      head: [
+        ...(process.env.KARUSU_PUBLISH === 'true'
+          ? []
+          : [{ tag: 'meta', attrs: { name: 'robots', content: 'noindex, nofollow' } }]),
+        { tag: 'meta', attrs: { property: 'og:image', content: card } },
+        { tag: 'meta', attrs: { name: 'twitter:image', content: card } },
+      ],
       customCss: ['./src/styles/theme.css'],
       sidebar: [
         { label: 'KARUSU', items: ['status', 'vision', 'architecture', 'getting-started'] },

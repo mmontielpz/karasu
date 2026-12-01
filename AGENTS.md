@@ -41,7 +41,7 @@ Priority when trading off: outcome, then time, then tokens.
 
 ### Verifier
 
-Use the `ai-sdlc` command from the distribution pinned in the
+Maintainers run this; outside contributors need only CI. Use the `ai-sdlc` command from the distribution pinned in the
 [reuse manifest](docs/architecture/REUSE_MANIFEST.md). Its location is machine-local.
 
 1. Check the installed Skill and keep it excluded in `.git/info/exclude`. Claude Code:
@@ -121,7 +121,7 @@ blocked action is never bypassed.
 | --- | --- |
 | Fast local check | `uv run pytest -m "not slow"`, `ruff check`, `ruff format --check` |
 | Impact | Fast check plus the `slow` modules covering what changed (table below) |
-| Every push | CI: the whole suite, no test skipped ([workflow](.github/workflows/ci.yml)) |
+| Every pull request and `main` | CI: the whole suite, no test skipped ([workflow](.github/workflows/ci.yml)) |
 | Qualification | When a mission requires it: 20-repeat lifecycle, negative controls, live checks |
 | Documentation-only change | `git diff --check`, link review; CI covers the rest |
 

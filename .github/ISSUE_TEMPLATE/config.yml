@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a vulnerability privately
+    url: https://github.com/mmontielpz/karusu/security/advisories/new
+    about: Never put vulnerability details in a public issue.

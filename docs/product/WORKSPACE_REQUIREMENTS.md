@@ -11,7 +11,7 @@ simulated provider ([ADR-007](../architecture/ADR-007-WORKSPACE.md)). Status bel
 | **Quad** (advanced) | Execution, Planning, Workspace/Git, Terminal/Environment | Wider oversight |
 | **Focus** | One chosen workspace capability, full width | Concentration; any capability can be focused |
 
-References: [dual concept](../../assets/canonical/workspace/dual-mode-concept.png),
+**Concept artwork, not implemented screens.** References: [dual concept](../../assets/canonical/workspace/dual-mode-concept.png),
 [quad wireframe](../../assets/canonical/workspace/quad-mode-wireframe.png),
 [focus wireframe](../../assets/canonical/workspace/focus-mode-wireframe.png). The wireframes are
 proposals.
