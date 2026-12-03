@@ -1,30 +1,60 @@
 ---
-title: Your Agentic Development Workspace
-description: Focus on what to build. KARUSU handles how.
+title: Your terminal. Your agents. Your workspace.
+description: KARASU — A local-first Agentic Engineering Workspace for native AI coding agents.
 template: splash
 hero:
-  tagline: Focus on what to build. KARUSU handles how.
+  tagline: A local-first terminal workspace for engineering with native AI coding agents.
   image:
-    html: '<img src="brand/raven.svg" alt="The KARUSU pixel-art raven" width="256" height="256" />'
+    html: '<img src="/karasu/brand/raven.svg" alt="The KARASU pixel-art crow mascot" width="240" height="240" />'
   actions:
-    - text: What works today
-      link: status/
-    - text: Where it is going
-      link: vision/
+    - text: Getting Started
+      link: /karasu/getting-started/
+    - text: Status & Evidence
+      link: /karasu/status/
+      variant: secondary
+    - text: GitHub Repository
+      link: https://github.com/mmontielpz/karasu
       variant: minimal
 ---
 
-KARUSU is a terminal workspace being built for governed, local-first AI engineering, and
-designed to become Provider-Agnostic. People authorize the scope and accept the results.
+import { version, repositoryUrl } from '../../lib/canonical.mjs';
 
-:::caution[Experimental / Pre-alpha]
-Not production ready. Execution is simulated and no autonomy level has been demonstrated.
+:::caution[Experimental / Pre-Alpha ({version()})]
+Not production ready. Execution in the workspace is **simulated** and no autonomy level (`L1`–`L5`) has been demonstrated. Source distribution only — no PyPI package is published.
 :::
 
-[Source repository](https://github.com/mmontielpz/karusu) · [Experimental pre-release `v0.1.0.dev0`](https://github.com/mmontielpz/karusu/releases/tag/v0.1.0.dev0)
+## How KARASU Works
 
-**Provider-Agnostic by Design.** Maximum reliable autonomy, minimum necessary intervention.
-These state the direction.
+1. **Inspect:** Read-only repository, branch, commit, and file preview inside a keyboard-first terminal UI (`Dual`, `Quad`, `Focus` layouts).
+2. **Plan:** Simulated planner by default, or optional narrowly qualified live Claude Code planning (`--live-planning`, no tools).
+3. **Authorize (Gate 1):** Human reviews a bounded mission proposal and explicitly authorizes scope before any run.
+4. **Review (Gate 2):** Observe execution events, inspect evidence references, and accept or reject results. Simulated partial results can never be accepted as `PASS`.
 
-Code and documentation are Apache-2.0; the name and artwork follow separate
-[brand terms](https://github.com/mmontielpz/karusu/blob/main/BRANDING.md).
+## Real Workspace Capture (Simulated Mode)
+
+<div class="screen-frame">
+  <img src="/karasu/screens/quad-layout.png" alt="KARASU Quad workspace layout showing Execution, Planning, Workspace, and Environment panes (simulated offline capture)" />
+</div>
+
+*Headless Textual capture (`150×44`, offline sandbox, **all agent activity shown is simulated**). See [Status & Evidence](/karasu/status/) for additional layouts and gate dialogs.*
+
+## Quick Install (From Source)
+
+```sh
+git clone https://github.com/mmontielpz/karasu.git && cd karasu
+uv sync --locked
+uv run karasu
+```
+
+## Capabilities at a Glance
+
+| Capability | Status |
+| --- | --- |
+| Multi-pane terminal workspace (`Dual`, `Quad`, `Focus`) & local persistent state | **`DEMONSTRATED`** |
+| Default planning & execution loop | **`SIMULATED`** |
+| Live Claude Code planning without tools (`--live-planning`, Linux x86-64) | **`EXPERIMENTAL`** |
+| Offline governed mission attempt foundation (`ADR-008`) & Codex offline adapter | **`OFFLINE_VALIDATED`** |
+| macOS and Windows support | **`NOT_TESTED`** |
+| Governed live write execution, Antigravity / Copilot adapters, autonomy `L3`–`L5` | **`PLANNED`** |
+
+[Source repository](https://github.com/mmontielpz/karasu) · [Provider compatibility](/karasu/providers/) · [Brand assets](/karasu/brand/) · [Brand terms](https://github.com/mmontielpz/karasu/blob/main/BRANDING.md)

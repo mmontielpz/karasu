@@ -1,10 +1,19 @@
 cff-version: 1.2.0
-message: Experimental, pre-alpha software. Cite the exact version or commit you used.
-title: "KARUSU: Your Agentic Development Workspace"
+message: "Experimental, pre-alpha software. Cite the exact version or commit you used."
+title: "KARASU: Agentic Engineering Workspace"
 type: software
 authors:
-  - family-names: Lopez
-    given-names: Miguel
-version: 0.1.0.dev0
-license: Apache-2.0
-repository-code: "https://github.com/mmontielpz/karusu"
+  - family-names: "Lopez"
+    given-names: "Miguel"
+version: "0.1.0.dev0"
+license: "Apache-2.0"
+repository-code: "https://github.com/mmontielpz/karasu"
+url: "https://mmontielpz.github.io/karasu/"
+keywords:
+  - "agentic-engineering"
+  - "agentic-ai"
+  - "ai-agents"
+  - "coding-agents"
+  - "terminal"
+  - "tui"
+  - "local-first"

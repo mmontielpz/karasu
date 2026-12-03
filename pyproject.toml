@@ -5,7 +5,7 @@ build-backend = "uv_build"
 [project]
 name = "karusu"
 version = "0.1.0.dev0"
-description = "KARUSU: your agentic development workspace."
+description = "KARASU: Your terminal. Your agents. Your workspace. Local-first Agentic Engineering Workspace."
 readme = "README.md"
 requires-python = ">=3.11"
 authors = [{ name = "Miguel Lopez" }]
@@ -22,9 +22,11 @@ classifiers = [
 dependencies = ["textual>=8.2,<9"]
 
 [project.urls]
-Repository = "https://github.com/mmontielpz/karusu"
+Repository = "https://github.com/mmontielpz/karasu"
+Homepage = "https://mmontielpz.github.io/karasu/"
 
 [project.scripts]
+karasu = "karusu.cli:main"
 karusu = "karusu.cli:main"
 
 [dependency-groups]

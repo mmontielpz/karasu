@@ -1,4 +1,4 @@
-# KARUSU brand terms
+# KARASU brand terms
 
 Source code and documentation are [Apache-2.0](LICENSE). The **brand assets** below are not:
 all rights are reserved by the copyright holder named in [NOTICE](NOTICE), except as granted
@@ -6,7 +6,7 @@ here.
 
 ## Brand assets
 
-- The names and marks "KARUSU" and `< KARUSU >`, the logos and the raven mascot.
+- The names and marks "KARASU", `< KARASU >`, and legacy "KARUSU" / `< KARUSU >`, the logos and the crow/raven mascot.
 - Everything under `assets/`.
 - The pixel-grid and indicator artwork defined as data in `src/karusu/design/sprites.py` and
   `src/karusu/design/mascot.py`, and every rendering of it. The program code around that data

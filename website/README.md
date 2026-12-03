@@ -1,22 +1,21 @@
 # Website
 
-The public site at <https://mmontielpz.github.io/karusu/>, built with Astro/Starlight and isolated from the Python package.
-Deployment is manual, through the [workflow](../.github/workflows/pages.yml), and each
-deployment needs the owner's authorization
-([record](../docs/engineering/PUBLICATION.md)). Local builds ask not to be indexed.
+The official **KARASU** public website: Astro with Starlight, static output, published at <https://mmontielpz.github.io/karasu/>.
 
-Needs Node.js 24.8 or newer. Run from this directory:
+## Run locally
+
+Node 24.16.0+.
 
 ```sh
-npm ci --ignore-scripts
-npm run check     # build, then offline and link checks
-npm run preview   # http://127.0.0.1:4321/karusu/
+cd website
+npm ci --ignore-scripts --no-audit --no-fund
+npm run dev      # development server
+npm run check    # copy assets, build, and run static semantic checks
 ```
 
-- Brand values come from the [design system](../docs/product/DESIGN_SYSTEM.md); artwork is
-  copied from `../assets` at build time, under the [brand terms](../BRANDING.md).
-- State implemented capabilities only on the Status page; everything else is labelled as an
-  objective. Keep it in step with the [README](../README.md).
-- Dependency licenses are listed in the
-  [readiness checklist](../docs/engineering/OSS_READINESS.md).
-- The approach follows the AI-SDLC Lite website; no file was copied from it.
+## Architecture & Guarantees
+
+- **Single source of truth (`src/lib/canonical.mjs`):** Reads version, repository URL, homepage URL, and CLI entry points from `pyproject.toml`.
+- **Both Dark (Obsidian Rose default) and Light themes:** Every hex token in `src/styles/theme.css` is verified against `docs/product/DESIGN_SYSTEM.md` by `tests/static.test.mjs`.
+- **Zero external requests:** Inline stylesheets (`inlineStylesheets: 'always'`), zero external fonts, zero analytics, zero third-party scripts.
+- **Manual publication:** `.github/workflows/pages.yml` deploys from `main` only via `workflow_dispatch` with owner authorization (`KARASU_PAGES=enabled`).

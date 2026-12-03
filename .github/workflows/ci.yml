@@ -71,6 +71,7 @@ jobs:
           PY
       - run: uv venv --python 3.12 /tmp/clean
       - run: uv pip install --python /tmp/clean/bin/python dist/*.whl
+      - run: /tmp/clean/bin/karasu --version
       - run: /tmp/clean/bin/karusu --version
 
   website:

@@ -1,0 +1,26 @@
+---
+title: Provider Compatibility
+description: Native CLI provider qualification status, sign-in isolation, and operating limits in KARASU.
+---
+
+KARASU integrates AI coding agents **exclusively through their native command-line tools** and the subscription sign-in those tools manage. No direct model APIs, API keys, or commercial inference SDKs are used.
+
+## Runtime Provider Matrix
+
+| Provider | Scope | Qualified Build | Status |
+| --- | --- | --- | --- |
+| **Claude Code** | Live planning without tools (`--live-planning`) | `2.1.333`, Linux x86-64 (binary SHA-256 pinned) | **`EXPERIMENTAL`** — Qualified in external harness (`KARUSU-009-CLI`) and narrowly validated in workspace (`KARUSU-010`) |
+| **Claude Code** | Repository read/write or shell execution | None | **`NOT_TESTED`** — Not qualified |
+| **Codex CLI** | Planning without tools | `0.172.0` (offline only) | **`OFFLINE_VALIDATED`** — Disabled by default pending live qualification |
+| **Antigravity (AGY)** | Runtime adapter | None | **`PLANNED`** — Not implemented |
+| **GitHub Copilot CLI** | Runtime adapter | None | **`PLANNED`** — Not implemented |
+
+## Safety & Operating Boundaries
+
+- **Off by default:** Live planning is disabled unless you explicitly launch `uv run karasu --live-planning`.
+- **No repository mount or tools:** Live Claude Code planning runs without tools inside a `bubblewrap` sandbox without mounting your repository.
+- **Explicit per-request confirmation:** Every live request must be reviewed and confirmed before it is sent.
+- **Credential isolation:** KARASU never reads or copies credentials; sign-in lives in an isolated `0700` directory managed by the provider's own CLI.
+- **Strict timeout & response bounds:** One request at a time, 120-second limit, bounded step/risk reply schema; malformed or truncated replies are rejected whole.
+
+Full technical details: [docs/product/PROVIDERS.md](https://github.com/mmontielpz/karasu/blob/main/docs/product/PROVIDERS.md) and [ADR-004](https://github.com/mmontielpz/karasu/blob/main/docs/architecture/ADR-004-CLAUDE-CODE-PLANNING.md).
