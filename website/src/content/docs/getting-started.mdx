@@ -1,0 +1,51 @@
+---
+title: Getting Started
+description: Install KARASU from source, launch the local terminal workspace, and learn keyboard navigation.
+---
+
+import { version, cliScripts } from '../../lib/canonical.mjs';
+
+KARASU (`{version()}`, experimental pre-alpha) is distributed **from source only**. There is no PyPI package.
+
+## Requirements
+
+- [uv](https://docs.astral.sh/uv/)
+- Python `3.11+` (development default: `3.12`)
+- **Linux** (the only tested platform; live planning additionally requires `/usr/bin/bwrap` with unprivileged user namespaces)
+
+## Install from Source
+
+```sh
+git clone https://github.com/mmontielpz/karasu.git && cd karasu
+uv sync --locked
+uv run karasu --version
+```
+
+Registered CLI entry points in `pyproject.toml`: {cliScripts().map((s) => `\`${s.name}\``).join(', ')} (`karasu` is canonical; `karusu` is preserved as a legacy compatibility alias).
+
+## Launch the Workspace
+
+```sh
+uv run karasu                      # open workspace for the current Git repository
+uv run karasu --workspace DIR      # open workspace for another repository
+uv run karasu --live-planning      # enable optional narrowly validated live Claude Code planning
+uv run karasu --help
+```
+
+## Keyboard Shortcuts
+
+| Keys | Action |
+| --- | --- |
+| `F2`, `F3`, `F4` | Switch layout: Dual, Quad, Focus |
+| `F5`, `F6`, `F7`, `F8` | Focus pane: Execution, Planning, Workspace, Environment |
+| `Enter`, `Ctrl+J`, `Esc` | In Planning: send, newline, cancel request |
+| `Ctrl+N` | In Planning: propose a bounded mission |
+| `a`, `r`, `x`, `y`, `n` | In Execution: authorize, run, stop, accept, reject |
+| `Ctrl+T`, `v` | Check processes after unconfirmed cleanup; switch activity pane |
+| `F1`, `Ctrl+Q` | Show all shortcuts, quit |
+
+## Local State & Boundaries
+
+- Workspace state and planning conversations are saved outside your repository under `$XDG_STATE_HOME/karusu` or `~/.local/state/karusu` (`--state-dir` overrides it).
+- KARASU does not encrypt local state and reads no provider credentials.
+- Simulated runs always produce partial outcomes and can only be rejected or cancelled — never accepted as passing.

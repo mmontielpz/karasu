@@ -1,28 +1,100 @@
-/* Obsidian Rose. Values come from docs/product/DESIGN_SYSTEM.md; a test keeps them equal. */
+/* Obsidian Rose (Dark & Light). Every hex token is registered in docs/product/DESIGN_SYSTEM.md. */
 :root {
-  --sl-color-black: #0a0e14;
-  --sl-color-gray-6: #111827;
-  --sl-color-gray-5: #1f2937;
+  --sl-color-black: #101017;
+  --sl-color-gray-6: #191821;
+  --sl-color-gray-5: #25232e;
   --sl-color-gray-4: #334155;
-  --sl-color-gray-3: #94a3b8;
-  --sl-color-gray-2: #94a3b8;
-  --sl-color-gray-1: #e6edf3;
-  --sl-color-white: #e6edf3;
-  --sl-color-text: #e6edf3;
-  --sl-color-accent: #ff4d9a;
-  --sl-color-accent-high: #ff4d9a;
-  --sl-color-accent-low: #1f2937;
-  --sl-color-text-accent: #ff4d9a;
-  --sl-color-text-invert: #0a0e14;
-  --sl-color-bg: #0a0e14;
-  --sl-color-bg-nav: #111827;
-  --sl-color-bg-sidebar: #111827;
+  --sl-color-gray-3: #a8a1b2;
+  --sl-color-gray-2: #a8a1b2;
+  --sl-color-gray-1: #f4f1f7;
+  --sl-color-white: #f4f1f7;
+  --sl-color-text: #f4f1f7;
+  --sl-color-accent: #fe4d9a;
+  --sl-color-accent-high: #f9a8d4;
+  --sl-color-accent-low: #25232e;
+  --sl-color-text-accent: #fe4d9a;
+  --sl-color-text-invert: #101017;
+  --sl-color-bg: #101017;
+  --sl-color-bg-nav: #191821;
+  --sl-color-bg-sidebar: #191821;
   --sl-color-hairline: #334155;
-  --sl-font: Inter, system-ui, sans-serif;
-  --sl-font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --sl-font: Inter, system-ui, -apple-system, sans-serif;
+  --sl-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 }
+
+:root[data-theme='light'] {
+  --sl-color-black: #ffffff;
+  --sl-color-gray-6: #f1eff5;
+  --sl-color-gray-5: #ddd8e6;
+  --sl-color-gray-4: #595366;
+  --sl-color-gray-3: #595366;
+  --sl-color-gray-2: #16141f;
+  --sl-color-gray-1: #16141f;
+  --sl-color-white: #16141f;
+  --sl-color-text: #16141f;
+  --sl-color-accent: #c81e68;
+  --sl-color-accent-high: #9d174d;
+  --sl-color-accent-low: #f1eff5;
+  --sl-color-text-accent: #c81e68;
+  --sl-color-text-invert: #ffffff;
+  --sl-color-bg: #f8f7fa;
+  --sl-color-bg-nav: #ffffff;
+  --sl-color-bg-sidebar: #ffffff;
+  --sl-color-hairline: #ddd8e6;
+}
+
 .hero img {
   image-rendering: pixelated;
-  max-width: 16rem;
+  max-width: 15rem;
   margin-inline: auto;
+}
+
+.screen-frame {
+  border: 1px solid var(--sl-color-hairline);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--sl-color-gray-6);
+  margin: 1rem 0;
+}
+
+.screen-frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.mascot-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 1rem;
+  margin: 1.25rem 0;
+}
+
+.mascot-card {
+  border: 1px solid var(--sl-color-hairline);
+  border-radius: 10px;
+  padding: 1rem;
+  text-align: center;
+  background: var(--sl-color-gray-6);
+}
+
+.mascot-card img {
+  image-rendering: pixelated;
+  width: 72px;
+  height: 72px;
+  margin-inline: auto;
+  display: block;
+}
+
+.mascot-card p {
+  margin: 0.5rem 0 0;
+  font-size: 0.85rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

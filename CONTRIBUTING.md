@@ -1,6 +1,6 @@
 # Contributing
 
-KARUSU is experimental, with one maintainer. Contributions are welcome through **pull
+KARASU is experimental, with one maintainer. Contributions are welcome through **pull
 requests**, reviewed by the maintainer, with CI passing. There is no promised response time.
 
 ## Before you start
@@ -11,7 +11,7 @@ vulnerabilities [privately](SECURITY.md), not in an issue.
 ## Set up
 
 ```sh
-git clone https://github.com/mmontielpz/karusu.git && cd karusu
+git clone https://github.com/mmontielpz/karasu.git && cd karasu
 uv sync --locked
 git config core.hooksPath .githooks
 uv run pytest -m "not slow"
@@ -32,7 +32,7 @@ skip, is authoritative. The website has [its own instructions](website/README.md
 - Include no secrets, personal data or material you have no right to share.
 
 [AGENTS.md](AGENTS.md) holds the working rules for maintainers and coding agents. You do
-**not** need the AI-SDLC Lite verifier it describes; the maintainer runs it.
+**not** need the KUWAKEN verifier it describes; the maintainer runs it.
 
 ## Licensing of contributions
 

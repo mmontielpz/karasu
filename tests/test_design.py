@@ -526,4 +526,7 @@ def test_documentation_links_every_asset_it_names() -> None:
 
 def test_the_readme_opens_with_the_canonical_header() -> None:
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert f"![{NAME}: {TAGLINE}](assets/canonical/brand/readme-header.png)" in readme
+    assert (
+        "![KARASU — Your terminal. Your agents. Your workspace.]"
+        "(docs/engineering/karasu-readme-header.png)"
+    ) in readme

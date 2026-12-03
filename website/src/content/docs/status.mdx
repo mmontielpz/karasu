@@ -1,0 +1,49 @@
+---
+title: Status & Engineering Evidence
+description: Honest classification of what is demonstrated, simulated, offline-validated, experimental, not tested, or planned in KARASU.
+---
+
+import { version } from '../../lib/canonical.mjs';
+
+KARASU is **experimental / pre-alpha (`{version()}`)** software. Every capability below is explicitly separated by observed engineering evidence.
+
+## Capability Matrix
+
+| Capability | Classification | Observed Evidence & Limits |
+| --- | --- | --- |
+| Local Textual TUI workspace (`Dual`, `Quad`, `Focus` layouts) | **`DEMONSTRATED`** | Automated UI tests + headless Textual captures on Linux |
+| Read-only repository inspection & local persistent state | **`DEMONSTRATED`** | Automated domain, persistence, and restart-recovery tests |
+| Default planner & executor workflow | **`SIMULATED`** | Simulated responses and partial outcomes; cannot be accepted as `PASS` |
+| Live Claude Code planning (`--live-planning`, no tools) | **`EXPERIMENTAL`** | Narrowly validated once on Linux x86-64 (`2.1.333`); off by default, per-request human confirmation |
+| Offline governed mission attempt (`ADR-008`) | **`OFFLINE_VALIDATED`** | Verified offline with test providers; not yet wired to interactive workspace execution |
+| Codex CLI planning adapter (`0.172.0`) | **`OFFLINE_VALIDATED`** | Offline adapter implemented; disabled by default pending live qualification |
+| macOS and Windows hosts | **`NOT_TESTED`** | Linux only in pre-alpha |
+| Governed live write execution, Antigravity/Copilot adapters, autonomy `L3`–`L5` | **`PLANNED`** | Roadmap direction only |
+
+## Real Workspace Captures (Simulated Mode)
+
+All captures below are headless Textual renders (`150×44`) taken in an offline sandbox over a sample repository. **All agent activity shown is simulated.**
+
+### Dual Layout (Default)
+
+<div class="screen-frame">
+  <img src="/karasu/screens/dual-new.png" alt="KARASU Dual workspace layout showing Execution and Planning panes" />
+</div>
+
+### Gate 1 — Scope Authorization Dialog
+
+<div class="screen-frame">
+  <img src="/karasu/screens/authorize-gate.png" alt="KARASU Gate 1 human scope authorization dialog" />
+</div>
+
+### Gate 2 — Result Acceptance Dialog
+
+<div class="screen-frame">
+  <img src="/karasu/screens/acceptance-gate.png" alt="KARASU Gate 2 human result acceptance dialog" />
+</div>
+
+## Explicit Non-Goals Today
+
+- Not a production-ready autonomous coding system.
+- Not a direct model API client or paid inference SDK wrapper.
+- Not an OS-level security boundary against malicious same-user processes (see [SECURITY.md](https://github.com/mmontielpz/karasu/blob/main/SECURITY.md)).

@@ -240,3 +240,18 @@ waiting raven captioned "Blocked: your decision needed", beside the `BLOCKED` co
 
 - Vector or high-resolution brand originals.
 - Whether the raven needs its own blocked state.
+
+## Website Obsidian Rose Dark & Light Theme Tokens
+
+The public website (`website/src/styles/theme.css`) uses the Obsidian Rose dark tokens and a high-contrast light counterpart:
+
+| Token | Dark Value | Light Value | Use |
+| --- | --- | --- | --- |
+| Obsidian / Canvas | `#101017` | `#F8F7FA` | Page background |
+| Deep Surface | `#191821` | `#FFFFFF` | Navigation, sidebar, cards |
+| Elevated Surface | `#25232E` | `#F1EFF5` | Raised callouts, code panels |
+| Hairline Border | `#334155` | `#DDD8E6` | Dividers |
+| Primary Accent | `#FE4D9A` | `#C81E68` | Focus, links, primary actions |
+| Soft Rose | `#F9A8D4` | `#9D174D` | Secondary accent & hover |
+| Titanium / Text | `#F4F1F7` | `#16141F` | Primary text |
+| Muted Text | `#A8A1B2` | `#595366` | Secondary text |
