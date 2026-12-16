@@ -23,7 +23,7 @@ dependencies = ["textual>=8.2,<9"]
 
 [project.urls]
 Repository = "https://github.com/mmontielpz/karasu"
-Homepage = "https://mmontielpz.github.io/karasu/"
+Homepage = "https://miguelmontiel.com/karasu/"
 
 [project.scripts]
 karasu = "karusu.cli:main"

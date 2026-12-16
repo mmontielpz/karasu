@@ -12,7 +12,7 @@ A local-first **Agentic Engineering Workspace** for engineering with native AI c
 > [!WARNING]
 > **Experimental / Pre-Alpha (`0.1.0.dev0`).** Not production ready. Execution in the workspace is **simulated** and no autonomy level (`L1`–`L5`) has been demonstrated. Source distribution only (no PyPI package published).
 
-[Website](https://mmontielpz.github.io/karasu/) · [Quickstart](https://mmontielpz.github.io/karasu/getting-started/) · [Capabilities & Status](https://mmontielpz.github.io/karasu/status/) · [Providers](https://mmontielpz.github.io/karasu/providers/) · [Architecture](https://mmontielpz.github.io/karasu/architecture/) · [Roadmap](docs/ROADMAP.md) · [Brand Assets](https://mmontielpz.github.io/karasu/brand/)
+[Website](https://miguelmontiel.com/karasu/) · [Quickstart](https://miguelmontiel.com/karasu/getting-started/) · [Capabilities & Status](https://miguelmontiel.com/karasu/status/) · [Providers](https://miguelmontiel.com/karasu/providers/) · [Architecture](https://miguelmontiel.com/karasu/architecture/) · [Roadmap](docs/ROADMAP.md) · [Brand Assets](https://miguelmontiel.com/karasu/brand/)
 
 ---
 

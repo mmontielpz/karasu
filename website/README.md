@@ -1,6 +1,6 @@
 # Website
 
-The official **KARASU** public website: Astro with Starlight, static output, published at <https://mmontielpz.github.io/karasu/>.
+The official **KARASU** public website: Astro with Starlight, static output, published at <https://miguelmontiel.com/karasu/>.
 
 ## Run locally
 

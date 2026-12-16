@@ -4,7 +4,7 @@ import starlight from '@astrojs/starlight';
 // GitHub Pages project site. Deploying is manual and needs the owner's authorization
 // (docs/engineering/PUBLICATION.md). No analytics or external font. Pages ask not to be
 // indexed unless the deployment workflow sets KARASU_PUBLISH (or legacy KARUSU_PUBLISH).
-const site = 'https://mmontielpz.github.io';
+const site = 'https://miguelmontiel.com';
 const base = '/karasu';
 const card = `${site}${base}/brand/social-preview.png`;
 const publish = process.env.KARASU_PUBLISH === 'true' || process.env.KARUSU_PUBLISH === 'true';
